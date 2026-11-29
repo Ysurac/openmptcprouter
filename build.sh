@@ -529,6 +529,48 @@ fi
 #fi
 #echo "Done"
 
+echo "Add Teltonika RUTX devices to ipq40xx"
+# Image definitions and DTS are in common/target/linux/ipq40xx, the boards
+# share the teltonika,rutx50 cases of the upstream base-files scripts
+if ! grep -q "generic-teltonika.mk" target/linux/ipq40xx/image/Makefile; then
+	sed -i 's/^include generic-tp-link.mk$/&\ninclude generic-teltonika.mk/' target/linux/ipq40xx/image/Makefile
+fi
+grep -q "generic-teltonika.mk" target/linux/ipq40xx/image/Makefile || echo "WARNING: RUTX images not hooked in target/linux/ipq40xx/image/Makefile"
+RUTX_BOARDS="teltonika,rutx08|teltonika,rutx09|teltonika,rutx09-stm32|teltonika,rutx10|teltonika,rutx10-stm32|teltonika,rutx11|teltonika,rutx11-stm32|teltonika,rutx12|teltonika,rutx12-stm32|teltonika,rutx14|teltonika,rutx14-stm32|teltonika,rutx50-v4"
+for rutx_file in etc/board.d/02_network etc/hotplug.d/firmware/11-ath10k-caldata lib/preinit/05_set_iface_mac_ipq40xx.sh lib/upgrade/platform.sh; do
+	rutx_file="target/linux/ipq40xx/base-files/$rutx_file"
+	grep -q "teltonika,rutx50-v4" "$rutx_file" || sed -i "s/teltonika,rutx50\([|)]\)/teltonika,rutx50|${RUTX_BOARDS}\1/" "$rutx_file"
+	grep -q "teltonika,rutx50-v4" "$rutx_file" || echo "WARNING: RUTX boards not added to $rutx_file"
+done
+echo "Done"
+
+echo "Add Teltonika RUTM devices to ramips"
+# Image definitions and DTS are in common/target/linux/ramips, each board joins
+# the case of the upstream RUTM board (rutm11/30/50) it is closest to
+if ! grep -q "mt7621-teltonika.mk" target/linux/ramips/image/mt7621.mk; then
+	sed -i 's/^include \.\/common-tp-link\.mk$/&\ninclude .\/mt7621-teltonika.mk/' target/linux/ramips/image/mt7621.mk
+fi
+grep -q "mt7621-teltonika.mk" target/linux/ramips/image/mt7621.mk || echo "WARNING: RUTM images not hooked in target/linux/ramips/image/mt7621.mk"
+# The kernel is in a UBI volume, the 4096k of Device/nand is only a check and the OMR kernel is bigger
+if ! grep -A1 "^  KERNEL_IN_UBI := 1$" target/linux/ramips/image/mt7621.mk | grep -q "^  KERNEL_SIZE := 8192k$"; then
+	sed -i '/^define Device\/teltonika_rutm_common$/,/^endef$/s/^  KERNEL_IN_UBI := 1$/&\n  KERNEL_SIZE := 8192k/' target/linux/ramips/image/mt7621.mk
+fi
+grep -A1 "^  KERNEL_IN_UBI := 1$" target/linux/ramips/image/mt7621.mk | grep -q "^  KERNEL_SIZE := 8192k$" || echo "WARNING: RUTM kernel size not raised in target/linux/ramips/image/mt7621.mk"
+RUTM_MODEM="teltonika,rutm09|teltonika,rutm12|teltonika,rutm13|teltonika,rutm16|teltonika,rutm20|teltonika,rutm51|teltonika,rutm52|teltonika,rutm54|teltonika,rutm54-v4|teltonika,rutm55|teltonika,rutm56|teltonika,rutm59"
+while read -r rutm_file rutm_anchor rutm_boards; do
+	rutm_file="target/linux/ramips/mt7621/base-files/$rutm_file"
+	rutm_first="${rutm_boards%%|*}"
+	grep -q "${rutm_first}[|)]" "$rutm_file" || sed -i "s/${rutm_anchor}\([|)]\)/${rutm_anchor}|${rutm_boards}\1/" "$rutm_file"
+	grep -q "${rutm_first}[|)]" "$rutm_file" || echo "WARNING: RUTM boards not added to $rutm_file"
+done <<EOF
+lib/upgrade/platform.sh teltonika,rutm50 teltonika,rutm08|teltonika,rutm10|$RUTM_MODEM
+etc/init.d/bootcount teltonika,rutm50 teltonika,rutm08|teltonika,rutm10|$RUTM_MODEM
+etc/board.d/03_gpio_switches teltonika,rutm50 $RUTM_MODEM
+etc/board.d/02_network teltonika,rutm11 teltonika,rutm08|teltonika,rutm09|teltonika,rutm10|teltonika,rutm13|teltonika,rutm55
+etc/board.d/02_network teltonika,rutm30 teltonika,rutm20
+EOF
+echo "Done"
+
 NOT_SUPPORTED="0"
 
 if [ "$OMR_KERNEL" = "6.18" ]; then
@@ -586,6 +628,13 @@ if [ "$OMR_KERNEL" = "6.18" ]; then
 	rm -rf package/kernel/r8101
 	rm -rf package/utils/bcm27xx-utils
 	# Remove not needed patches
+	# Already included in kernel 6.18.65
+	rm -f target/linux/generic/backport-6.18/500-v6.19-ksmbd-server-avoid-busy-polling-in-accept-loop.patch
+	rm -f target/linux/generic/backport-6.18/504-v7.3-ksmbd-fix-listener-task-lifetime-on-netdev-events.patch
+	rm -f target/linux/generic/backport-6.18/706-04-v7.3-netfilter-flowtable-use-the-vlan-id-not-the-full-tci.patch
+	rm -f target/linux/generic/pending-6.18/880-leds-st1202-add-hardware-accelerated-blink-support.patch
+	rm -f target/linux/mvebu/patches-6.18/303-mvebu-armada-38x-errata.patch
+	rm -f target/linux/rockchip/patches-6.18/104-phy-rockchip-naneng-combphy-Fix-TX-detect-RX.patch
 	#rm -f package/kernel/mac80211/patches/build/200-Revert-wifi-iwlwifi-Use-generic-thermal_zone_get_tri.patch
 	#rm -f package/kernel/mac80211/patches/build/210-revert-split-op.patch
 	#rm -f package/kernel/mac80211/patches/subsys/301-mac80211-sta-randomize-BA-session-dialog-token-alloc.patch
