@@ -635,6 +635,11 @@ if [ "$OMR_KERNEL" = "6.18" ]; then
 	rm -f target/linux/generic/pending-6.18/880-leds-st1202-add-hardware-accelerated-blink-support.patch
 	rm -f target/linux/mvebu/patches-6.18/303-mvebu-armada-38x-errata.patch
 	rm -f target/linux/rockchip/patches-6.18/104-phy-rockchip-naneng-combphy-Fix-TX-detect-RX.patch
+	# Already included in kernel 6.18.66
+	rm -f target/linux/generic/pending-6.18/793-01-net-ethernet-mtk_wed-skip-ring-reset-in-wdma_tx_ring.patch
+	rm -f target/linux/generic/pending-6.18/793-02-net-ethernet-mtk_wed-fix-reset-condition-for-rx-wdma.patch
+	rm -f target/linux/generic/pending-6.18/793-03-net-ethernet-mtk_wed-free-up-rings-during-detach.patch
+	rm -f target/linux/generic/pending-6.18/793-04-net-ethernet-mtk_wed-setup-WDMA_RING_TX-0-for-non-DB.patch
 	#rm -f package/kernel/mac80211/patches/build/200-Revert-wifi-iwlwifi-Use-generic-thermal_zone_get_tri.patch
 	#rm -f package/kernel/mac80211/patches/build/210-revert-split-op.patch
 	#rm -f package/kernel/mac80211/patches/subsys/301-mac80211-sta-randomize-BA-session-dialog-token-alloc.patch
