@@ -123,7 +123,7 @@ Signed-off-by: Omer Faruk Edemen <ofedemen@lectrontech.com>
  	int ret;
 +	u32 trig_mod;
  
- 	ov9282 = devm_kzalloc(&client->dev, sizeof(*ov9282), GFP_KERNEL);
+ 	ov9282 = devm_kzalloc_obj(&client->dev, *ov9282);
  	if (!ov9282)
 @@ -1329,6 +1398,10 @@ static int ov9282_probe(struct i2c_client *client)
  	ov9282->code = MEDIA_BUS_FMT_Y10_1X10;

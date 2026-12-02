@@ -27,7 +27,7 @@ Signed-off-by: Phil Elwell <phil@raspberrypi.org>
 +	u32 downshift_after = 0;
  	int len;
  
- 	priv = devm_kzalloc(dev, sizeof(*priv), GFP_KERNEL);
+ 	priv = devm_kzalloc_obj(dev, *priv);
 @@ -297,6 +298,24 @@ static int lan88xx_probe(struct phy_device *phydev)
  		return -EINVAL;
  	}

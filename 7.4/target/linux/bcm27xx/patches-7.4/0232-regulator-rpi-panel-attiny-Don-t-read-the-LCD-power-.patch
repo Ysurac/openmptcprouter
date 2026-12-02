@@ -113,7 +113,7 @@ Signed-off-by: Dave Stevenson <dave.stevenson@raspberrypi.com>
 -	unsigned int data;
  	int ret;
  
- 	state = devm_kzalloc(&i2c->dev, sizeof(*state), GFP_KERNEL);
+ 	state = devm_kzalloc_obj(&i2c->dev, *state);
 @@ -307,21 +252,6 @@ static int attiny_i2c_probe(struct i2c_client *i2c)
  		return ret;
  	}

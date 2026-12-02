@@ -1025,7 +1025,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  
  	priv->mdiodev = mdiodev;
  
--	ds = devm_kzalloc(dev, sizeof(*ds), GFP_KERNEL);
+-	ds = devm_kzalloc_obj(dev, *ds);
 +	/* Not devres managed: .shutdown() leaves the DSA tree holding
 +	 * dsa_ports whose dp->ds points here, and the flash reprobe can
 +	 * detach the driver afterwards, which would let devres free this

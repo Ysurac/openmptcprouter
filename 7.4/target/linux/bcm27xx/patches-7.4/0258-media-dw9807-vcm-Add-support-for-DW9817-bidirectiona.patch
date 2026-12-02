@@ -109,7 +109,7 @@ Signed-off-by: Dave Stevenson <dave.stevenson@raspberrypi.com>
  
  	dev_vcm->sd.ctrl_handler = hdl;
  	if (hdl->error) {
-@@ -175,9 +224,31 @@ static int dw9807_init_controls(struct dw9807_device *dev_vcm)
+@@ -175,15 +224,43 @@ static int dw9807_init_controls(struct dw9807_device *dev_vcm)
  	return 0;
  }
  
@@ -140,8 +140,7 @@ Signed-off-by: Dave Stevenson <dave.stevenson@raspberrypi.com>
 +	const struct dw9807_cfg *cfg;
  	int rval;
  
- 	dw9807_dev = devm_kzalloc(&client->dev, sizeof(*dw9807_dev),
-@@ -185,6 +256,12 @@ static int dw9807_probe(struct i2c_client *client)
+ 	dw9807_dev = devm_kzalloc_obj(&client->dev, *dw9807_dev);
  	if (dw9807_dev == NULL)
  		return -ENOMEM;
  
@@ -154,7 +153,7 @@ Signed-off-by: Dave Stevenson <dave.stevenson@raspberrypi.com>
  	v4l2_i2c_subdev_init(&dw9807_dev->sd, client, &dw9807_ops);
  	dw9807_dev->sd.flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
  	dw9807_dev->sd.internal_ops = &dw9807_int_ops;
-@@ -203,7 +280,8 @@ static int dw9807_probe(struct i2c_client *client)
+@@ -202,7 +279,8 @@ static int dw9807_probe(struct i2c_client *client)
  	if (rval < 0)
  		goto err_cleanup;
  
@@ -164,7 +163,7 @@ Signed-off-by: Dave Stevenson <dave.stevenson@raspberrypi.com>
  	pm_runtime_enable(&client->dev);
  	pm_runtime_idle(&client->dev);
  
-@@ -237,15 +315,10 @@ static int __maybe_unused dw9807_vcm_suspend(struct device *dev)
+@@ -236,15 +314,10 @@ static int __maybe_unused dw9807_vcm_suspend(struct device *dev)
  	struct v4l2_subdev *sd = i2c_get_clientdata(client);
  	struct dw9807_device *dw9807_dev = sd_to_dw9807_vcm(sd);
  	const char tx_data[2] = { DW9807_CTL_ADDR, 0x01 };
@@ -183,7 +182,7 @@ Signed-off-by: Dave Stevenson <dave.stevenson@raspberrypi.com>
  
  	/* Power down */
  	ret = i2c_master_send(client, tx_data, sizeof(tx_data));
-@@ -269,7 +342,7 @@ static int  __maybe_unused dw9807_vcm_resume(struct device *dev)
+@@ -268,7 +341,7 @@ static int  __maybe_unused dw9807_vcm_resume(struct device *dev)
  	struct v4l2_subdev *sd = i2c_get_clientdata(client);
  	struct dw9807_device *dw9807_dev = sd_to_dw9807_vcm(sd);
  	const char tx_data[2] = { DW9807_CTL_ADDR, 0x00 };
@@ -192,7 +191,7 @@ Signed-off-by: Dave Stevenson <dave.stevenson@raspberrypi.com>
  
  	/* Power on */
  	ret = i2c_master_send(client, tx_data, sizeof(tx_data));
-@@ -278,25 +351,11 @@ static int  __maybe_unused dw9807_vcm_resume(struct device *dev)
+@@ -277,25 +350,11 @@ static int  __maybe_unused dw9807_vcm_resume(struct device *dev)
  		return ret;
  	}
  

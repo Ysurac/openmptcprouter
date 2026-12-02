@@ -63,15 +63,15 @@ Signed-off-by: Jonathan Bell <jonathan@raspberrypi.com>
  	/* Enable command queueing if supported */
 --- a/drivers/mmc/host/sdhci-brcmstb.c
 +++ b/drivers/mmc/host/sdhci-brcmstb.c
-@@ -584,7 +584,7 @@ static int sdhci_brcmstb_probe(struct platform_device *pdev)
+@@ -583,7 +583,7 @@ static int sdhci_brcmstb_probe(struct platform_device *pdev)
  	struct sdhci_pltfm_host *pltfm_host;
  	const struct of_device_id *match;
  	struct sdhci_brcmstb_priv *priv;
 -	u32 actual_clock_mhz;
 +	u32 actual_clock_mhz, cqe;
  	struct sdhci_host *host;
+ 	struct resource *boot_res;
  	struct clk *clk;
- 	struct clk *base_clk = NULL;
 @@ -612,7 +612,9 @@ static int sdhci_brcmstb_probe(struct platform_device *pdev)
  
  	priv = sdhci_pltfm_priv(pltfm_host);

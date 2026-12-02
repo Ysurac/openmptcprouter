@@ -26,8 +26,8 @@ Signed-off-by: Pietro Ameruoso <p.ameruoso@live.it>
 +	u16 ret_sts;
  	int ret;
  
- 	priv = devm_kzalloc(&phydev->mdio.dev,
-@@ -624,6 +625,35 @@ static int as21xxx_probe(struct phy_device *phydev)
+ 	priv = devm_kzalloc_obj(&phydev->mdio.dev, *priv);
+@@ -623,6 +624,35 @@ static int as21xxx_probe(struct phy_device *phydev)
  	phydev->c45_ids.devices_in_package &= ~BIT(0);
  
  	ret = aeon_ipc_sync_parity(phydev, priv);

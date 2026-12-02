@@ -64,7 +64,7 @@ Signed-off-by: Nick Hollinghurst <nick.hollinghurst@raspberrypi.com>
  			if (ret)
  				return ret;
  		}
-@@ -313,31 +323,31 @@ static int spi_gpio_request(struct device *dev, struct spi_gpio *spi_gpio)
+@@ -313,30 +323,31 @@ static int spi_gpio_request(struct device *dev, struct spi_gpio *spi_gpio)
  	return PTR_ERR_OR_ZERO(spi_gpio->sck);
  }
  
@@ -94,11 +94,12 @@ Signed-off-by: Nick Hollinghurst <nick.hollinghurst@raspberrypi.com>
 -		return 0;
 -
 -	host->num_chipselect = pdata->num_chipselect;
--	spi_gpio->cs_gpios = devm_kcalloc(dev, host->num_chipselect,
+-	spi_gpio->cs_gpios = devm_kzalloc_objs(dev, *spi_gpio->cs_gpios,
+-					       host->num_chipselect);
 +	spi_gpio->cs_dont_invert = gpio_defines_polarity;
 +	spi_gpio->cs_gpios = devm_kcalloc(dev, master->num_chipselect,
- 					  sizeof(*spi_gpio->cs_gpios),
- 					  GFP_KERNEL);
++					  sizeof(*spi_gpio->cs_gpios),
++					  GFP_KERNEL);
  	if (!spi_gpio->cs_gpios)
  		return -ENOMEM;
  
@@ -113,7 +114,7 @@ Signed-off-by: Nick Hollinghurst <nick.hollinghurst@raspberrypi.com>
  		if (IS_ERR(spi_gpio->cs_gpios[i]))
  			return PTR_ERR(spi_gpio->cs_gpios[i]);
  	}
-@@ -345,6 +355,24 @@ static int spi_gpio_probe_pdata(struct platform_device *pdev,
+@@ -344,6 +355,24 @@ static int spi_gpio_probe_pdata(struct platform_device *pdev,
  	return 0;
  }
  

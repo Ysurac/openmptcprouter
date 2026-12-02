@@ -15573,9 +15573,9 @@ Signed-off-by: Giedrius Trainavičius <giedrius@blokas.io>
 -	dma_addr_t dma_base;
 +	struct resource *res;
  
- 	dev = devm_kzalloc(&pdev->dev, sizeof(*dev),
- 			   GFP_KERNEL);
-@@ -859,7 +865,7 @@ static int bcm2835_i2s_probe(struct platform_device *pdev)
+ 	dev = devm_kzalloc_obj(&pdev->dev, *dev);
+ 	if (!dev)
+@@ -858,7 +864,7 @@ static int bcm2835_i2s_probe(struct platform_device *pdev)
  				     "could not get clk\n");
  
  	/* Request ioarea */
@@ -15584,7 +15584,7 @@ Signed-off-by: Giedrius Trainavičius <giedrius@blokas.io>
  	if (IS_ERR(base))
  		return PTR_ERR(base);
  
-@@ -868,19 +874,11 @@ static int bcm2835_i2s_probe(struct platform_device *pdev)
+@@ -867,19 +873,11 @@ static int bcm2835_i2s_probe(struct platform_device *pdev)
  	if (IS_ERR(dev->i2s_regmap))
  		return PTR_ERR(dev->i2s_regmap);
  
@@ -26419,7 +26419,7 @@ Signed-off-by: Giedrius Trainavičius <giedrius@blokas.io>
  };
  
  static const struct snd_pcm_hw_constraint_list constraints_slave = {
-@@ -629,7 +629,7 @@ static int pcm512x_dai_startup_slave(struct snd_pcm_substream *substream,
+@@ -628,7 +628,7 @@ static int pcm512x_dai_startup_slave(struct snd_pcm_substream *substream,
  	struct regmap *regmap = pcm512x->regmap;
  
  	if (IS_ERR(pcm512x->sclk)) {
@@ -27791,7 +27791,7 @@ Signed-off-by: Giedrius Trainavičius <giedrius@blokas.io>
 +MODULE_LICENSE("GPL");
 --- a/sound/soc/soc-core.c
 +++ b/sound/soc/soc-core.c
-@@ -1144,8 +1144,16 @@ int snd_soc_runtime_set_dai_fmt(struct snd_soc_pcm_runtime *rtd,
+@@ -1145,8 +1145,16 @@ int snd_soc_runtime_set_dai_fmt(struct snd_soc_pcm_runtime *rtd,
  	 *	ext_fmt  includes 4
  	 */
  	for_each_rtd_codec_dais(rtd, i, codec_dai) {
@@ -27829,7 +27829,7 @@ Signed-off-by: Giedrius Trainavičius <giedrius@blokas.io>
  	 * For devices with more than one control interface, we assume the
 --- a/sound/usb/quirks.c
 +++ b/sound/usb/quirks.c
-@@ -2856,6 +2856,8 @@ static const struct usb_audio_quirk_flags_table quirk_flags_table[] = {
+@@ -2879,6 +2879,8 @@ static const struct usb_audio_quirk_flags_table quirk_flags_table[] = {
  	VENDOR_STRING_FLG(0x1235, /* Conflict with Focusrite Novation */
  			  "MV-SILICON",
  			  0), /* Stop matching */

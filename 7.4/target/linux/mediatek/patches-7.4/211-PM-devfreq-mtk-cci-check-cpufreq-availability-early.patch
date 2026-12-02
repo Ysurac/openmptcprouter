@@ -48,6 +48,6 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
 +		return -EPROBE_DEFER;
 +	cpufreq_cpu_put(policy);
 +
- 	drv = devm_kzalloc(dev, sizeof(*drv), GFP_KERNEL);
+ 	drv = devm_kzalloc_obj(dev, *drv);
  	if (!drv)
  		return -ENOMEM;

@@ -170,7 +170,7 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
 +		return ret;
  	}
  
- 	passive_data = devm_kzalloc(dev, sizeof(*passive_data), GFP_KERNEL);
+ 	passive_data = devm_kzalloc_obj(dev, *passive_data);
 -	if (!passive_data) {
 -		ret = -ENOMEM;
 -		goto out_remove_opp_table;

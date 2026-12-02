@@ -35,7 +35,7 @@ Signed-off-by: Nick Bulleid <nedbulleid@fastmail.com>
 +	bool export = false;
  	int ret;
  
- 	gpio_poweroff = devm_kzalloc(&pdev->dev, sizeof(*gpio_poweroff), GFP_KERNEL);
+ 	gpio_poweroff = devm_kzalloc_obj(&pdev->dev, *gpio_poweroff);
 @@ -91,10 +92,18 @@ static int gpio_poweroff_probe(struct platform_device *pdev)
  	if (IS_ERR(gpio_poweroff->reset_gpio))
  		return PTR_ERR(gpio_poweroff->reset_gpio);
