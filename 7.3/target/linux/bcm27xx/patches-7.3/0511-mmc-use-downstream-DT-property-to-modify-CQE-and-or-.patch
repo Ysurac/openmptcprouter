@@ -70,9 +70,9 @@ Signed-off-by: Jonathan Bell <jonathan@raspberrypi.com>
 -	u32 actual_clock_mhz;
 +	u32 actual_clock_mhz, cqe;
  	struct sdhci_host *host;
+ 	struct resource *boot_res;
  	struct clk *clk;
- 	struct clk *base_clk = NULL;
-@@ -612,7 +612,9 @@ static int sdhci_brcmstb_probe(struct platform_device *pdev)
+@@ -613,7 +613,9 @@ static int sdhci_brcmstb_probe(struct platform_device *pdev)
  
  	priv = sdhci_pltfm_priv(pltfm_host);
  	priv->match_priv = match->data;
