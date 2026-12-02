@@ -50157,6 +50157,9 @@ Signed-off-by: Phil Elwell <phil@raspberrypi.com>
 -
 -	#include "rp1-nexus.dtsi"
 -};
+diff --git a/arch/arm64/boot/dts/overlays b/arch/arm64/boot/dts/overlays
+new file mode 120000
+index 000000000000..ded08646b6f6
 --- /dev/null
 +++ b/arch/arm64/boot/dts/overlays
 @@ -0,0 +1 @@
