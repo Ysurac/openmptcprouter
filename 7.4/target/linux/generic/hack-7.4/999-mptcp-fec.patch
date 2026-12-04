@@ -5,14 +5,19 @@ Experimental FEC for MPTCP v1 (RFC 8684), net.mptcp.fec = k (0: off).
 
 Negotiation: an MP_EXPERIMENTAL (subtype 0xf) option next to MP_CAPABLE
 in the SYN, echoed in the SYN/ACK only if both ends enable it. A peer that
-ignores it, a middlebox that strips it or a fallback to TCP leaves FEC off:
-plain MPTCP v1. Repairs are only sent once a fallback is no longer
-possible (after the first MP_JOIN).
+ignores it, a middlebox that strips it, DSS checksums (repairs carry
+none) or a fallback to TCP leave FEC off: plain MPTCP v1. Repairs are
+only sent once a fallback is no longer possible (after the first MP_JOIN),
+and repair options are ignored on a connection that did not negotiate FEC.
 
 Coding (RFC 6363 framework, RFC 8681 RLC over GF(2) with DT=15, so every
 coefficient is 1 and no RFC 8680 PRNG is needed): every k * mss new bytes,
 one repair symbol is the XOR of the oldest k unacked symbols, a sliding
 window starting at the data level snd_una, where the receiver is blocked.
+When the send queue drains first, a tail repair (at most one per srtt)
+covers the last k symbols instead, so a lost tail does not wait for an
+RTO. Like MPTCP-dFEC, repairs are only sent within a second of a
+retransmission on another subflow: nothing is spent on clean paths.
 The DSN is the source FEC payload ID; the repair option carries the window
 start, its length and the symbol length. Repairs are subflow data without
 DSS mapping, sent like MPTCP-dFEC/FUSO on the lowest RTT subflow and only
@@ -32,11 +37,11 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  net/mptcp/ctrl.c     |  14 +++
  net/mptcp/mib.c      |   3 +
  net/mptcp/mib.h      |   3 +
- net/mptcp/options.c  |  53 +++++++++-
- net/mptcp/protocol.c | 266 ++++++++++++++++++++++++++++++++++++++++++++++++++-
- net/mptcp/protocol.h |  24 ++++-
- net/mptcp/subflow.c  |  22 +++++
- 8 files changed, 382 insertions(+), 6 deletions(-)
+ net/mptcp/options.c  |  54 +++++++++-
+ net/mptcp/protocol.c | 293 ++++++++++++++++++++++++++++++++++++++++++++++++++-
+ net/mptcp/protocol.h |  28 ++++-
+ net/mptcp/subflow.c  |  27 +++++
+ 8 files changed, 419 insertions(+), 6 deletions(-)
 
 diff --git a/include/net/mptcp.h b/include/net/mptcp.h
 index ad7005b57..9ed201c0f 100644
@@ -127,7 +132,7 @@ index 1ebdb55e9..a33447c5d 100644
  	MPTCP_MIB_ADDADDRTX,		/* Sent ADD_ADDR with echo-flag=0 */
  	MPTCP_MIB_ADDADDRTXDROP,	/* ADD_ADDR with echo-flag=0 not send due to
 diff --git a/net/mptcp/options.c b/net/mptcp/options.c
-index 617358ff7..12fd7524e 100644
+index 617358ff7..3148afbd9 100644
 --- a/net/mptcp/options.c
 +++ b/net/mptcp/options.c
 @@ -418,6 +418,20 @@ static void mptcp_parse_option(const struct sk_buff *skb,
@@ -197,7 +202,15 @@ index 617358ff7..12fd7524e 100644
  		pr_debug("subflow_req=%p, local_key=%llu\n",
  			 subflow_req, subflow_req->local_key);
  		return true;
-@@ -1320,7 +1350,7 @@ bool mptcp_incoming_options(struct sock *sk, struct sk_buff *skb)
+@@ -1271,6 +1301,7 @@ bool mptcp_incoming_options(struct sock *sk, struct sk_buff *skb)
+ 	}
+ 
+ 	mptcp_get_options(skb, &mp_opt);
++	mp_opt.fec &= READ_ONCE(msk->fec);	/* repairs only if negotiated */
+ 
+ 	/* The subflow can be in close state only if check_fully_established()
+ 	 * just sent a reset. If so, tell the caller to ignore the current packet.
+@@ -1320,7 +1351,7 @@ bool mptcp_incoming_options(struct sock *sk, struct sk_buff *skb)
  			MPTCP_INC_STATS(sock_net(sk), MPTCP_MIB_MPRSTRX);
  		}
  
@@ -206,7 +219,7 @@ index 617358ff7..12fd7524e 100644
  			return true;
  	}
  
-@@ -1374,6 +1404,11 @@ bool mptcp_incoming_options(struct sock *sk, struct sk_buff *skb)
+@@ -1374,6 +1405,11 @@ bool mptcp_incoming_options(struct sock *sk, struct sk_buff *skb)
  
  		if (mpext->csum_reqd)
  			mpext->csum = mp_opt.csum;
@@ -218,7 +231,7 @@ index 617358ff7..12fd7524e 100644
  	}
  
  	return true;
-@@ -1797,6 +1832,20 @@ void mptcp_write_options(struct tcphdr *th, __be32 *ptr, struct tcp_sock *tp,
+@@ -1797,6 +1833,20 @@ void mptcp_write_options(struct tcphdr *th, __be32 *ptr, struct tcp_sock *tp,
  			i += 4;
  		}
  	}
@@ -240,7 +253,7 @@ index 617358ff7..12fd7524e 100644
  
  __be32 mptcp_get_reset_option(const struct sk_buff *skb)
 diff --git a/net/mptcp/protocol.c b/net/mptcp/protocol.c
-index b3bbfabf6..17177f285 100644
+index b3bbfabf6..ef9af087b 100644
 --- a/net/mptcp/protocol.c
 +++ b/net/mptcp/protocol.c
 @@ -24,6 +24,7 @@
@@ -306,7 +319,7 @@ index b3bbfabf6..17177f285 100644
  		tail = skb_peek_tail(&sk->sk_receive_queue);
  		if (!tail || !mptcp_ooo_try_coalesce(msk, tail, skb)) {
  			int delta = msk->ack_seq - MPTCP_SKB_CB(skb)->map_seq;
-@@ -1700,6 +1735,100 @@ void mptcp_check_and_set_pending(struct sock *sk)
+@@ -1700,6 +1735,127 @@ void mptcp_check_and_set_pending(struct sock *sk)
  	}
  }
  
@@ -327,10 +340,13 @@ index b3bbfabf6..17177f285 100644
 +
 +/* Every fec * mss new bytes, queue on ssk one repair covering the oldest fec
 + * unacked symbols: a sliding window (RFC 8681) starting where the receiver is
-+ * blocked, code rate fec / (fec + 1). Like MPTCP-dFEC and FUSO, repairs only
-+ * go on the lowest RTT subflow, they help the others, and like FUSO only in
-+ * its spare cwnd: they must not delay data. As subflow data, they are under
-+ * the subflow congestion control (RFC 9265).
++ * blocked, code rate fec / (fec + 1). When the send queue drains first, once
++ * per srtt, a tail repair covers the last fec symbols instead: a lost tail
++ * would otherwise wait for an RTO. Like MPTCP-dFEC and FUSO, repairs only go
++ * on the lowest RTT subflow, they help the others, and like FUSO only in its
++ * spare cwnd: they must not delay data. As subflow data, they are under the
++ * subflow congestion control (RFC 9265). Like dFEC, only while another
++ * subflow is losing: nothing is spent on clean paths.
 + */
 +static void mptcp_fec_xmit(struct sock *sk, struct sock *ssk,
 +			   struct mptcp_sendmsg_info *info)
@@ -340,27 +356,49 @@ index b3bbfabf6..17177f285 100644
 +	struct mptcp_sock *msk = mptcp_sk(sk);
 +	struct tcp_sock *tp = tcp_sk(ssk);
 +	struct mptcp_data_frag *dfrag;
-+	u64 end = msk->snd_nxt, seq;
++	u64 end = msk->snd_nxt, seq, now;
 +	struct mptcp_ext *mpext;
 +	struct sk_buff *skb;
 +	struct page *page;
++	bool tail;
 +
 +	/* no repair while a fallback could turn them into plain data */
 +	slen = min_t(u32, info->mss_now, MPTCP_FEC_SMAX);
 +	if (!READ_ONCE(msk->fec) || !k || !slen || READ_ONCE(msk->allow_infinite_fallback) ||
-+	    READ_ONCE(msk->snd_data_fin_enable) || end - msk->fec_seq < (u64)k * slen ||
++	    READ_ONCE(msk->snd_data_fin_enable) || end == msk->fec_seq ||
 +	    mptcp_send_head(sk) || tcp_packets_in_flight(tp) +
 +	    DIV_ROUND_UP(tp->write_seq - tp->snd_nxt, slen) >= tcp_snd_cwnd(tp))
 +		return;
 +
++	now = tcp_clock_us();
 +	srtt = tp->srtt_us;
-+	mptcp_for_each_subflow(msk, subflow)
-+		if (mptcp_subflow_active(subflow) &&
-+		    READ_ONCE(tcp_sk(mptcp_subflow_tcp_sock(subflow))->srtt_us) < srtt)
++	mptcp_for_each_subflow(msk, subflow) {
++		struct tcp_sock *t = tcp_sk(mptcp_subflow_tcp_sock(subflow));
++		u32 retrans = READ_ONCE(t->total_retrans);
++
++		if (!mptcp_subflow_active(subflow))
++			continue;
++		if (READ_ONCE(t->srtt_us) < srtt)
 +			return;
++		if (retrans != subflow->fec_retrans) {
++			subflow->fec_retrans = retrans;
++			if (t != tp)
++				msk->fec_loss = now;
++		}
++	}
++	if (now - msk->fec_loss > MPTCP_FEC_HOLD)
++		return;
 +
 +	seq = READ_ONCE(msk->snd_una);
-+	len = min_t(u64, end - seq, min_t(u32, k * slen, MPTCP_FEC_WIN));
++	len = min_t(u32, k * slen, MPTCP_FEC_WIN);
++	tail = end - msk->fec_seq < len;
++	if (tail) {
++		if (now - msk->fec_tail < (srtt >> 3))
++			return;
++		if (end - seq > len)
++			seq = end - len;
++	}
++	len = min_t(u64, end - seq, len);
 +	if (!len || !sk_wmem_schedule(ssk, slen))
 +		return;
 +	page = alloc_page((info->data_lock_held ? GFP_ATOMIC : sk->sk_allocation) | __GFP_ZERO);
@@ -400,6 +438,8 @@ index b3bbfabf6..17177f285 100644
 +	mpext->data_len = len;
 +	mpext->subflow_seq = slen;
 +	mptcp_subflow_ctx(ssk)->rel_write_seq += slen;
++	if (tail)
++		msk->fec_tail = now;
 +	msk->fec_seq = end;
 +	MPTCP_INC_STATS(sock_net(ssk), MPTCP_MIB_FECTX);
 +}
@@ -407,7 +447,7 @@ index b3bbfabf6..17177f285 100644
  static int __subflow_push_pending(struct sock *sk, struct sock *ssk,
  				  struct mptcp_sendmsg_info *info)
  {
-@@ -1739,8 +1868,10 @@ static int __subflow_push_pending(struct sock *sk, struct sock *ssk,
+@@ -1739,8 +1895,10 @@ static int __subflow_push_pending(struct sock *sk, struct sock *ssk,
  	err = copied;
  
  out:
@@ -419,7 +459,7 @@ index b3bbfabf6..17177f285 100644
  	return err;
  }
  
-@@ -3233,6 +3364,133 @@ static void mptcp_do_fastclose(struct sock *sk)
+@@ -3233,6 +3391,133 @@ static void mptcp_do_fastclose(struct sock *sk)
  	}
  }
  
@@ -553,7 +593,7 @@ index b3bbfabf6..17177f285 100644
  static void mptcp_worker(struct work_struct *work)
  {
  	struct mptcp_sock *msk = container_of(work, struct mptcp_sock, work);
-@@ -3273,6 +3531,9 @@ static void mptcp_worker(struct work_struct *work)
+@@ -3273,6 +3558,9 @@ static void mptcp_worker(struct work_struct *work)
  	if (test_and_clear_bit(MPTCP_WORK_RTX, &msk->flags))
  		__mptcp_retrans(sk);
  
@@ -563,7 +603,7 @@ index b3bbfabf6..17177f285 100644
  	fail_tout = msk->first ? READ_ONCE(mptcp_subflow_ctx(msk->first)->fail_tout) : 0;
  	if (fail_tout && time_after(jiffies, fail_tout))
  		mptcp_mp_fail_no_response(msk);
-@@ -3694,6 +3955,8 @@ static void mptcp_destroy_common(struct mptcp_sock *msk)
+@@ -3694,6 +3982,8 @@ static void mptcp_destroy_common(struct mptcp_sock *msk)
  
  	__skb_queue_purge(&sk->sk_receive_queue);
  	skb_rbtree_purge(&msk->out_of_order_queue);
@@ -572,7 +612,7 @@ index b3bbfabf6..17177f285 100644
  
  	/* move all the rx fwd alloc into the sk_mem_reclaim_final in
  	 * inet_sock_destruct() will dispose it
-@@ -3871,6 +4134,7 @@ struct sock *mptcp_sk_clone_init(const struct sock *sk,
+@@ -3871,6 +4161,7 @@ struct sock *mptcp_sk_clone_init(const struct sock *sk,
  	WRITE_ONCE(msk->fully_established, false);
  	if (mp_opt->suboptions & OPTION_MPTCP_CSUMREQD)
  		WRITE_ONCE(msk->csum_enabled, true);
@@ -581,7 +621,7 @@ index b3bbfabf6..17177f285 100644
  	WRITE_ONCE(msk->write_seq, subflow_req->idsn + 1);
  	WRITE_ONCE(msk->snd_nxt, msk->write_seq);
 diff --git a/net/mptcp/protocol.h b/net/mptcp/protocol.h
-index 67f3d3317..525c8ab18 100644
+index 67f3d3317..89e3c0303 100644
 --- a/net/mptcp/protocol.h
 +++ b/net/mptcp/protocol.h
 @@ -32,6 +32,7 @@
@@ -609,7 +649,7 @@ index 67f3d3317..525c8ab18 100644
  
  #define TCPOLEN_MPTCP_MPC_ACK_DATA_CSUM	(TCPOLEN_MPTCP_DSS_CHECKSUM + TCPOLEN_MPTCP_MPC_ACK_DATA)
  
-@@ -112,11 +116,20 @@
+@@ -112,11 +116,21 @@
  /* MPTCP TCPRST flags */
  #define MPTCP_RST_TRANSIENT	BIT(0)
  
@@ -617,9 +657,10 @@ index 67f3d3317..525c8ab18 100644
 + * Encoding ID of RLC over GF(2); DT=15 makes every coefficient 1 (XOR).
 + */
 +#define MPTCP_FEC_NIB		1
-+#define MPTCP_FEC_RLC_GF2	10
++#define MPTCP_FEC_RLC_GF2	9
 +#define MPTCP_FEC_WIN		SZ_32K	/* max repair window and rx history */
 +#define MPTCP_FEC_SMAX		SZ_4K	/* max repair symbol size */
++#define MPTCP_FEC_HOLD		USEC_PER_SEC	/* repairs after a retransmission */
 +
  /* MPTCP socket atomic flags */
  #define MPTCP_WORK_RTX		1
@@ -630,7 +671,7 @@ index 67f3d3317..525c8ab18 100644
  
  /* MPTCP socket release cb flags */
  #define MPTCP_PUSH_PENDING	1
-@@ -165,7 +178,8 @@ struct mptcp_options_received {
+@@ -165,7 +179,8 @@ struct mptcp_options_received {
  		    echo:1,
  		    backup:1,
  		    deny_join_id0:1,
@@ -640,7 +681,7 @@ index 67f3d3317..525c8ab18 100644
  	);
  	struct mptcp_rm_list rm_list;
  	/* Options below are mutually exclusive, see mptcp_parse_option() */
-@@ -334,6 +348,7 @@ struct mptcp_sock {
+@@ -334,6 +349,7 @@ struct mptcp_sock {
  	bool		rcv_fastclose;
  	bool		use_64bit_ack; /* Set when we received a 64-bit DSN */
  	bool		csum_enabled;
@@ -648,16 +689,18 @@ index 67f3d3317..525c8ab18 100644
  	bool		allow_infinite_fallback;
  	u8		pending_state; /* A subflow asked to set this sk_state,
  					* protected by the msk data lock
-@@ -353,6 +368,8 @@ struct mptcp_sock {
+@@ -353,6 +369,10 @@ struct mptcp_sock {
  	int		keepalive_intvl;
  	int		maxseg;
  	struct work_struct work;
 +	u64		fec_seq;	/* snd_nxt at the last FEC repair */
++	u64		fec_loss;	/* last retransmission seen on another subflow, us */
++	u64		fec_tail;	/* last tail repair, us */
 +	struct mptcp_fec *fec_rx;	/* rx history, allocated on first repair */
  	struct sk_buff  *ooo_last_skb;
  	struct rb_root  out_of_order_queue;
  	struct list_head conn_list;
-@@ -521,7 +538,8 @@ struct mptcp_subflow_request_sock {
+@@ -521,7 +541,8 @@ struct mptcp_subflow_request_sock {
  		backup : 1,
  		request_bkup : 1,
  		csum_reqd : 1,
@@ -667,15 +710,16 @@ index 67f3d3317..525c8ab18 100644
  	u8	local_id;
  	u8	remote_id;
  	u64	local_key;
-@@ -651,6 +669,7 @@ struct mptcp_subflow_context {
+@@ -651,6 +672,8 @@ struct mptcp_subflow_context {
  
  	struct	sock *tcp_sock;	    /* tcp sk backpointer */
  	struct	sock *conn;	    /* parent mptcp_sock */
 +	struct	sk_buff *fec_skb;   /* last FEC repair received, for the msk worker */
++	u32	fec_retrans;	    /* total_retrans seen by the FEC sender */
  	const	struct inet_connection_sock_af_ops *icsk_af_ops;
  	void	(*tcp_state_change)(struct sock *sk);
  	void	(*tcp_error_report)(struct sock *sk);
-@@ -822,6 +841,7 @@ void __mptcp_inherit_cgrp_data(struct sock *sk, struct sock *ssk);
+@@ -822,6 +845,7 @@ void __mptcp_inherit_cgrp_data(struct sock *sk, struct sock *ssk);
  int mptcp_is_enabled(const struct net *net);
  unsigned int mptcp_get_add_addr_timeout(const struct net *net);
  int mptcp_is_checksum_enabled(const struct net *net);
@@ -684,7 +728,7 @@ index 67f3d3317..525c8ab18 100644
  unsigned int mptcp_stale_loss_cnt(const struct net *net);
  unsigned int mptcp_close_timeout(const struct sock *sk);
 diff --git a/net/mptcp/subflow.c b/net/mptcp/subflow.c
-index 6f07544bf..c504c0fd4 100644
+index 6f07544bf..eae459c7c 100644
 --- a/net/mptcp/subflow.c
 +++ b/net/mptcp/subflow.c
 @@ -149,6 +149,7 @@ static void subflow_init_req(struct request_sock *req, const struct sock *sk_lis
@@ -695,24 +739,29 @@ index 6f07544bf..c504c0fd4 100644
  	subflow_req->msk = NULL;
  	mptcp_token_init_request(req);
  }
-@@ -223,6 +224,8 @@ static int subflow_check_req(struct request_sock *req,
+@@ -223,6 +224,12 @@ static int subflow_check_req(struct request_sock *req,
  	if (opt_mp_capable && listener->request_mptcp) {
  		int err, retries = MPTCP_TOKEN_MAX_RETRIES;
  
-+		/* echo FEC only to a peer offering it: no FEC otherwise */
-+		subflow_req->fec = mp_opt.fec_cap && mptcp_fec_k(sock_net(sk_listener));
++		/* echo FEC only to a peer offering it: no FEC otherwise, nor with
++		 * DSS checksums, repairs carry none
++		 */
++		subflow_req->fec = mp_opt.fec_cap && mptcp_fec_k(sock_net(sk_listener)) &&
++				   !subflow_req->csum_reqd &&
++				   !(mp_opt.suboptions & OPTION_MPTCP_CSUMREQD);
  		subflow_req->ssn_offset = TCP_SKB_CB(skb)->seq;
  again:
  		do {
-@@ -600,6 +603,7 @@ static void subflow_finish_connect(struct sock *sk, const struct sk_buff *skb)
+@@ -600,6 +607,8 @@ static void subflow_finish_connect(struct sock *sk, const struct sk_buff *skb)
  			WRITE_ONCE(msk->csum_enabled, true);
  		if (mp_opt.deny_join_id0)
  			WRITE_ONCE(msk->pm.remote_deny_join_id0, true);
-+		WRITE_ONCE(msk->fec, mp_opt.fec_cap && mptcp_fec_k(sock_net(sk)));
++		WRITE_ONCE(msk->fec, mp_opt.fec_cap && mptcp_fec_k(sock_net(sk)) &&
++				!READ_ONCE(msk->csum_enabled));
  		subflow->mp_capable = 1;
  		MPTCP_INC_STATS(sock_net(sk), MPTCP_MIB_MPCAPABLEACTIVEACK);
  		mptcp_finish_connect(sk);
-@@ -1180,6 +1184,22 @@ static enum mapping_status get_mapping_status(struct sock *ssk,
+@@ -1180,6 +1189,22 @@ static enum mapping_status get_mapping_status(struct sock *ssk,
  		return MAPPING_DUMMY;
  
  	mpext = mptcp_get_ext(skb);
@@ -735,7 +784,7 @@ index 6f07544bf..c504c0fd4 100644
  	if (!mpext || !mpext->use_map) {
  		if (!subflow->map_valid && !skb->len) {
  			/* the TCP stack deliver 0 len FIN pkt to the receive
-@@ -2079,6 +2099,8 @@ static void subflow_ulp_release(struct sock *ssk)
+@@ -2079,6 +2104,8 @@ static void subflow_ulp_release(struct sock *ssk)
  	if (!ctx)
  		return;
  
