@@ -13,7 +13,7 @@ select HDMI from DRM_DISPLAY_HDMI_HELPER and that helper from every
 caller, and drop the select from DRM. The mode table lookups they use
 stay in drm_edid.c and are exported to drm_display_helper only.
 
-[7.3: no DRM_ITE_IT66121 hunk, it selects DRM_DISPLAY_HDMI_STATE_HELPER which selects DRM_DISPLAY_HDMI_HELPER; YCBCR420 test uses BIT(DRM_OUTPUT_COLOR_FORMAT_YCBCR420)]
+[7.3: no DRM_ITE_IT66121 hunk, it selects DRM_DISPLAY_HDMI_STATE_HELPER which selects DRM_DISPLAY_HDMI_HELPER; YCBCR420 test uses BIT(DRM_OUTPUT_COLOR_FORMAT_YCBCR420); hdmi infoframe debugfs is still in drm core (moved to drm_hdmi_state_helper in 7.4), only create it when HDMI is built in]
 Signed-off-by: Daniel Golle <daniel@makrotopia.org>
 ---
  Documentation/gpu/drm-kms-helpers.rst     |   6 +
@@ -443,6 +443,19 @@ Signed-off-by: Daniel Golle <daniel@makrotopia.org>
  
  /* drm_edid_load.c */
  #ifdef CONFIG_DRM_LOAD_EDID_FIRMWARE
+--- a/drivers/gpu/drm/drm_debugfs.c
++++ b/drivers/gpu/drm/drm_debugfs.c
+@@ -777,6 +777,10 @@ static void hdmi_debugfs_add(struct drm_
+ {
+ 	struct dentry *dir;
+
++	/* infoframe packing is in hdmi.ko, which drm.ko must not depend on */
++	if (!IS_BUILTIN(CONFIG_HDMI))
++		return;
++
+ 	if (!(connector->connector_type == DRM_MODE_CONNECTOR_HDMIA ||
+ 	      connector->connector_type == DRM_MODE_CONNECTOR_HDMIB))
+ 		return;
 --- a/drivers/gpu/drm/drm_edid.c
 +++ b/drivers/gpu/drm/drm_edid.c
 @@ -4425,7 +4425,7 @@ static bool drm_valid_cea_vic(u8 vic)
