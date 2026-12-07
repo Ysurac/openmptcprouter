@@ -163,6 +163,10 @@ rm -rf "${OMR_TARGET}/${OMR_KERNEL}/source/package/boot/uboot-mvebu"
 #	cp -rf root/* "$OMR_TARGET/${OMR_KERNEL}/source"
 	echo "cp -rf common/* $OMR_TARGET/${OMR_KERNEL}/source"
 	cp -rf common/* "$OMR_TARGET/${OMR_KERNEL}/source"
+	# Old OMR overlay, now included in OpenWrt 102-fix-arm32-build-error-against-GCC-15.3.patch
+	rm -f "$OMR_TARGET/${OMR_KERNEL}/source/package/libs/mbedtls/patches/103-fix-i386-build-error-against-GCC-15.3.patch"
+	# Old OMR backport, included in u-boot 2026.10
+	rm -f "$OMR_TARGET/${OMR_KERNEL}/source/package/boot/uboot-sunxi/patches/001-scripts-dtc-drop-yaml-in-DT-validation.patch"
 	echo "cp -rf ${OMR_KERNEL}/* $OMR_TARGET/${OMR_KERNEL}/source"
 	cp -rf ${OMR_KERNEL}/* "$OMR_TARGET/${OMR_KERNEL}/source"
 #	rm -rf "$OMR_TARGET/${OMR_KERNEL}/source/target/linux/ipq40xx"
