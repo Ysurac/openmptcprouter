@@ -100,9 +100,9 @@ if [ "$ONLY_PREPARE" != "yes" ]; then
 	if [ "$OMR_OPENWRT" = "default" ]; then
 		if [ "$OMR_KERNEL" = "6.18" ] || [ "$OMR_KERNEL" = "7.3" ] || [ "$OMR_KERNEL" = "7.4" ]; then
 			# Kernels 7.3 and 7.4 use the same OpenWRT as 6.18, generic kernel patches are in 7.3/ and 7.4/
-			_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "93f90a53853b53b95cbbabf7405771c7218fd4c8"
-			_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "7dc08e9f6b96c2fb8a09fe337b1a7a6bfafd1a71"
-			_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "1854572d9ab6af8d09b03ed6d1dbf4a42425ff1f"
+			_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "93477593b9afd677777daaabdc4726d150d7d658"
+			_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "3bb823c6154eb44c1ab5bd7c772d1ab3b7ea1a32"
+			_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "925bc56c5c7080616056248c0f90796067e58852"
 			_get_repo feeds/${OMR_KERNEL}/routing ${OMR_OPENWRT_GIT}/openwrt/routing "ea8633da9c461a9bdc62a0323439d31180762e03"
 		fi
 	elif [ "$OMR_OPENWRT" = "coolsnowwolfmix" ]; then
@@ -628,18 +628,12 @@ if [ "$OMR_KERNEL" = "6.18" ]; then
 	rm -rf package/kernel/r8101
 	rm -rf package/utils/bcm27xx-utils
 	# Remove not needed patches
-	# Already included in kernel 6.18.65
-	rm -f target/linux/generic/backport-6.18/500-v6.19-ksmbd-server-avoid-busy-polling-in-accept-loop.patch
-	rm -f target/linux/generic/backport-6.18/504-v7.3-ksmbd-fix-listener-task-lifetime-on-netdev-events.patch
-	rm -f target/linux/generic/backport-6.18/706-04-v7.3-netfilter-flowtable-use-the-vlan-id-not-the-full-tci.patch
-	rm -f target/linux/generic/pending-6.18/880-leds-st1202-add-hardware-accelerated-blink-support.patch
-	rm -f target/linux/mvebu/patches-6.18/303-mvebu-armada-38x-errata.patch
-	rm -f target/linux/rockchip/patches-6.18/104-phy-rockchip-naneng-combphy-Fix-TX-detect-RX.patch
-	# Already included in kernel 6.18.66
-	rm -f target/linux/generic/pending-6.18/793-01-net-ethernet-mtk_wed-skip-ring-reset-in-wdma_tx_ring.patch
-	rm -f target/linux/generic/pending-6.18/793-02-net-ethernet-mtk_wed-fix-reset-condition-for-rx-wdma.patch
-	rm -f target/linux/generic/pending-6.18/793-03-net-ethernet-mtk_wed-free-up-rings-during-detach.patch
-	rm -f target/linux/generic/pending-6.18/793-04-net-ethernet-mtk_wed-setup-WDMA_RING_TX-0-for-non-DB.patch
+	# Already included in kernel 6.18.67
+	rm -f target/linux/generic/pending-6.18/791-tg3-Fix-DMA-allocations-on-57766-devices.patch
+	rm -f target/linux/ipq806x/patches-6.18/300-net-stmmac-honour-Rx-checksum-errors-in-the-AF_XDP-z.patch
+	rm -f target/linux/ipq806x/patches-6.18/301-net-stmmac-dwmac1000-don-t-discard-frames-with-only-.patch
+	rm -f target/linux/ipq806x/patches-6.18/302-net-stmmac-dwmac1000-stop-hardware-from-dropping-che.patch
+	rm -f target/linux/mediatek/patches-6.18/091-v7.1-drm-gem-dma-Support-dedicated-DMA-device-for-allocat.patch
 	#rm -f package/kernel/mac80211/patches/build/200-Revert-wifi-iwlwifi-Use-generic-thermal_zone_get_tri.patch
 	#rm -f package/kernel/mac80211/patches/build/210-revert-split-op.patch
 	#rm -f package/kernel/mac80211/patches/subsys/301-mac80211-sta-randomize-BA-session-dialog-token-alloc.patch
