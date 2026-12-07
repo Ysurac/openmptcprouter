@@ -43,8 +43,6 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  net/mptcp/subflow.c  |  27 +++++
  8 files changed, 419 insertions(+), 6 deletions(-)
 
-diff --git a/include/net/mptcp.h b/include/net/mptcp.h
-index ad7005b57..9ed201c0f 100644
 --- a/include/net/mptcp.h
 +++ b/include/net/mptcp.h
 @@ -35,7 +35,8 @@ struct mptcp_ext {
@@ -57,8 +55,6 @@ index ad7005b57..9ed201c0f 100644
  	); /* end of flags group */
  };
  
-diff --git a/net/mptcp/ctrl.c b/net/mptcp/ctrl.c
-index 63c5747f0..bd0c97dbf 100644
 --- a/net/mptcp/ctrl.c
 +++ b/net/mptcp/ctrl.c
 @@ -39,6 +39,7 @@ struct mptcp_pernet {
@@ -103,8 +99,6 @@ index 63c5747f0..bd0c97dbf 100644
  
  	hdr = register_net_sysctl_sz(net, MPTCP_SYSCTL_PATH, table,
  				     ARRAY_SIZE(mptcp_sysctl_table));
-diff --git a/net/mptcp/mib.c b/net/mptcp/mib.c
-index 608cb5688..d787f655a 100644
 --- a/net/mptcp/mib.c
 +++ b/net/mptcp/mib.c
 @@ -50,6 +50,9 @@ static const struct snmp_mib mptcp_snmp_list[] = {
@@ -117,8 +111,6 @@ index 608cb5688..d787f655a 100644
  	SNMP_MIB_ITEM("AddAddr", MPTCP_MIB_ADDADDR),
  	SNMP_MIB_ITEM("AddAddrTx", MPTCP_MIB_ADDADDRTX),
  	SNMP_MIB_ITEM("AddAddrTxDrop", MPTCP_MIB_ADDADDRTXDROP),
-diff --git a/net/mptcp/mib.h b/net/mptcp/mib.h
-index 1ebdb55e9..a33447c5d 100644
 --- a/net/mptcp/mib.h
 +++ b/net/mptcp/mib.h
 @@ -45,6 +45,9 @@ enum linux_mptcp_mib_field {
@@ -131,8 +123,6 @@ index 1ebdb55e9..a33447c5d 100644
  	MPTCP_MIB_ADDADDR,		/* Received ADD_ADDR with echo-flag=0 */
  	MPTCP_MIB_ADDADDRTX,		/* Sent ADD_ADDR with echo-flag=0 */
  	MPTCP_MIB_ADDADDRTXDROP,	/* ADD_ADDR with echo-flag=0 not send due to
-diff --git a/net/mptcp/options.c b/net/mptcp/options.c
-index 617358ff7..3148afbd9 100644
 --- a/net/mptcp/options.c
 +++ b/net/mptcp/options.c
 @@ -418,6 +418,20 @@ static void mptcp_parse_option(const struct sk_buff *skb,
@@ -252,8 +242,6 @@ index 617358ff7..3148afbd9 100644
  }
  
  __be32 mptcp_get_reset_option(const struct sk_buff *skb)
-diff --git a/net/mptcp/protocol.c b/net/mptcp/protocol.c
-index b3bbfabf6..ef9af087b 100644
 --- a/net/mptcp/protocol.c
 +++ b/net/mptcp/protocol.c
 @@ -24,6 +24,7 @@
@@ -459,7 +447,7 @@ index b3bbfabf6..ef9af087b 100644
  	return err;
  }
  
-@@ -3233,6 +3391,133 @@ static void mptcp_do_fastclose(struct sock *sk)
+@@ -3244,6 +3402,133 @@ static void mptcp_do_fastclose(struct sock *sk)
  	}
  }
  
@@ -593,7 +581,7 @@ index b3bbfabf6..ef9af087b 100644
  static void mptcp_worker(struct work_struct *work)
  {
  	struct mptcp_sock *msk = container_of(work, struct mptcp_sock, work);
-@@ -3273,6 +3558,9 @@ static void mptcp_worker(struct work_struct *work)
+@@ -3284,6 +3569,9 @@ static void mptcp_worker(struct work_struct *work)
  	if (test_and_clear_bit(MPTCP_WORK_RTX, &msk->flags))
  		__mptcp_retrans(sk);
  
@@ -603,7 +591,7 @@ index b3bbfabf6..ef9af087b 100644
  	fail_tout = msk->first ? READ_ONCE(mptcp_subflow_ctx(msk->first)->fail_tout) : 0;
  	if (fail_tout && time_after(jiffies, fail_tout))
  		mptcp_mp_fail_no_response(msk);
-@@ -3694,6 +3982,8 @@ static void mptcp_destroy_common(struct mptcp_sock *msk)
+@@ -3705,6 +3993,8 @@ static void mptcp_destroy_common(struct mptcp_sock *msk)
  
  	__skb_queue_purge(&sk->sk_receive_queue);
  	skb_rbtree_purge(&msk->out_of_order_queue);
@@ -612,7 +600,7 @@ index b3bbfabf6..ef9af087b 100644
  
  	/* move all the rx fwd alloc into the sk_mem_reclaim_final in
  	 * inet_sock_destruct() will dispose it
-@@ -3871,6 +4161,7 @@ struct sock *mptcp_sk_clone_init(const struct sock *sk,
+@@ -3885,6 +4175,7 @@ struct sock *mptcp_sk_clone_init(const struct sock *sk,
  	WRITE_ONCE(msk->fully_established, false);
  	if (mp_opt->suboptions & OPTION_MPTCP_CSUMREQD)
  		WRITE_ONCE(msk->csum_enabled, true);
@@ -620,8 +608,6 @@ index b3bbfabf6..ef9af087b 100644
  
  	WRITE_ONCE(msk->write_seq, subflow_req->idsn + 1);
  	WRITE_ONCE(msk->snd_nxt, msk->write_seq);
-diff --git a/net/mptcp/protocol.h b/net/mptcp/protocol.h
-index 67f3d3317..89e3c0303 100644
 --- a/net/mptcp/protocol.h
 +++ b/net/mptcp/protocol.h
 @@ -32,6 +32,7 @@
@@ -710,7 +696,7 @@ index 67f3d3317..89e3c0303 100644
  	u8	local_id;
  	u8	remote_id;
  	u64	local_key;
-@@ -651,6 +672,8 @@ struct mptcp_subflow_context {
+@@ -653,6 +674,8 @@ struct mptcp_subflow_context {
  
  	struct	sock *tcp_sock;	    /* tcp sk backpointer */
  	struct	sock *conn;	    /* parent mptcp_sock */
@@ -719,7 +705,7 @@ index 67f3d3317..89e3c0303 100644
  	const	struct inet_connection_sock_af_ops *icsk_af_ops;
  	void	(*tcp_state_change)(struct sock *sk);
  	void	(*tcp_error_report)(struct sock *sk);
-@@ -822,6 +845,7 @@ void __mptcp_inherit_cgrp_data(struct sock *sk, struct sock *ssk);
+@@ -836,6 +859,7 @@ void __mptcp_inherit_cgrp_data(struct sock *sk, struct sock *ssk);
  int mptcp_is_enabled(const struct net *net);
  unsigned int mptcp_get_add_addr_timeout(const struct net *net);
  int mptcp_is_checksum_enabled(const struct net *net);
@@ -727,8 +713,6 @@ index 67f3d3317..89e3c0303 100644
  int mptcp_allow_join_id0(const struct net *net);
  unsigned int mptcp_stale_loss_cnt(const struct net *net);
  unsigned int mptcp_close_timeout(const struct sock *sk);
-diff --git a/net/mptcp/subflow.c b/net/mptcp/subflow.c
-index 6f07544bf..eae459c7c 100644
 --- a/net/mptcp/subflow.c
 +++ b/net/mptcp/subflow.c
 @@ -149,6 +149,7 @@ static void subflow_init_req(struct request_sock *req, const struct sock *sk_lis
@@ -738,8 +722,8 @@ index 6f07544bf..eae459c7c 100644
 +	subflow_req->fec = 0;
  	subflow_req->msk = NULL;
  	mptcp_token_init_request(req);
- }
-@@ -223,6 +224,12 @@ static int subflow_check_req(struct request_sock *req,
+ 
+@@ -226,6 +227,12 @@ static int subflow_check_req(struct request_sock *req,
  	if (opt_mp_capable && listener->request_mptcp) {
  		int err, retries = MPTCP_TOKEN_MAX_RETRIES;
  
@@ -752,7 +736,7 @@ index 6f07544bf..eae459c7c 100644
  		subflow_req->ssn_offset = TCP_SKB_CB(skb)->seq;
  again:
  		do {
-@@ -600,6 +607,8 @@ static void subflow_finish_connect(struct sock *sk, const struct sk_buff *skb)
+@@ -603,6 +610,8 @@ static void subflow_finish_connect(struct sock *sk, const struct sk_buff *skb)
  			WRITE_ONCE(msk->csum_enabled, true);
  		if (mp_opt.deny_join_id0)
  			WRITE_ONCE(msk->pm.remote_deny_join_id0, true);
@@ -761,7 +745,7 @@ index 6f07544bf..eae459c7c 100644
  		subflow->mp_capable = 1;
  		MPTCP_INC_STATS(sock_net(sk), MPTCP_MIB_MPCAPABLEACTIVEACK);
  		mptcp_finish_connect(sk);
-@@ -1180,6 +1189,22 @@ static enum mapping_status get_mapping_status(struct sock *ssk,
+@@ -1204,6 +1213,22 @@ static enum mapping_status get_mapping_status(struct sock *ssk,
  		return MAPPING_DUMMY;
  
  	mpext = mptcp_get_ext(skb);
@@ -784,7 +768,7 @@ index 6f07544bf..eae459c7c 100644
  	if (!mpext || !mpext->use_map) {
  		if (!subflow->map_valid && !skb->len) {
  			/* the TCP stack deliver 0 len FIN pkt to the receive
-@@ -2079,6 +2104,8 @@ static void subflow_ulp_release(struct sock *ssk)
+@@ -2105,6 +2130,8 @@ static void subflow_ulp_release(struct sock *ssk)
  	if (!ctx)
  		return;
  
