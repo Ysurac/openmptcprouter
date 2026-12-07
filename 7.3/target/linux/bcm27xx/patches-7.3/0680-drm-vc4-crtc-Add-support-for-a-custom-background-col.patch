@@ -26,7 +26,7 @@ Signed-off-by: Dave Stevenson <dave.stevenson@raspberrypi.com>
  #include <drm/drm_fb_dma_helper.h>
  #include <drm/drm_framebuffer.h>
  #include <drm/drm_drv.h>
-@@ -1434,6 +1435,8 @@ int __vc4_crtc_init(struct drm_device *drm,
+@@ -1421,6 +1422,8 @@ int __vc4_crtc_init(struct drm_device *drm,
  	if (ret)
  		return ret;
  
@@ -34,10 +34,10 @@ Signed-off-by: Dave Stevenson <dave.stevenson@raspberrypi.com>
 +
  	drm_crtc_helper_add(crtc, crtc_helper_funcs);
  
- 	if (vc4->gen == VC4_GEN_4) {
+ 	vc4_crtc->async_flip_wq = drmm_alloc_ordered_workqueue(drm, "%s-async-flip",
 --- a/drivers/gpu/drm/vc4/vc4_hvs.c
 +++ b/drivers/gpu/drm/vc4/vc4_hvs.c
-@@ -1257,6 +1257,7 @@ void vc4_hvs_atomic_flush(struct drm_crtc *crtc,
+@@ -1258,6 +1258,7 @@ void vc4_hvs_atomic_flush(struct drm_crtc *crtc,
  	struct vc4_crtc *vc4_crtc = to_vc4_crtc(crtc);
  	struct vc4_crtc_state *vc4_state = to_vc4_crtc_state(crtc->state);
  	unsigned int channel = vc4_state->assigned_channel;
@@ -45,7 +45,7 @@ Signed-off-by: Dave Stevenson <dave.stevenson@raspberrypi.com>
  	struct drm_plane *plane;
  	struct vc4_plane_state *vc4_plane_state;
  	bool debug_dump_regs = false;
-@@ -1321,16 +1322,46 @@ void vc4_hvs_atomic_flush(struct drm_crtc *crtc,
+@@ -1322,16 +1323,46 @@ void vc4_hvs_atomic_flush(struct drm_crtc *crtc,
  	WARN_ON_ONCE(dlist_next - dlist_start != vc4_state->mm->mm_node.size);
  
  	if (vc4->gen >= VC4_GEN_6_C) {
