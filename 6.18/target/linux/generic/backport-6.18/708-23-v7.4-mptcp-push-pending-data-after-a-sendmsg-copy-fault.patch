@@ -1,0 +1,48 @@
+From 68f465e3d9ce46bf78c8543aadf147eefa9f9cf4 Mon Sep 17 00:00:00 2001
+From: Quanye Yang <quanyeyang@proton.me>
+Date: Mon, 16 Nov 2026 23:06:09 +0100
+Subject: [PATCH] mptcp: push pending data after a sendmsg copy fault
+
+mptcp_sendmsg() copies into the msk write queue first, then
+__mptcp_push_pending() on the success path. tcp_sendmsg_locked()
+does the opposite: its do_error path jumps to out, and out
+calls tcp_push() when copied > 0.
+
+A later iovec fault (copy_from_iter / -EFAULT) after a successful
+iteration therefore returns the partial byte count but leaves the
+already-queued dfrag on rtx_queue. No subflow packet is sent, no
+retransmission timer is armed, and DATA_FIN stays blocked on
+first_pending.
+
+Push in do_error when copied is already non-zero. Do not move
+the push to out: copied is a size_t, and sk_stream_error()
+stores a negative errno there.
+
+The issue was spot by Sashiko, but easy to reproduce with Packetdrill:
+
+  writev(4, [{..., 32728}, {NULL, 4096}], 2) = 32728
+
+Fixes: d9ca1de8c0cd ("mptcp: move page frag allocation in mptcp_sendmsg()")
+Cc: stable@vger.kernel.org
+Closes: https://github.com/multipath-tcp/mptcp_net-next/issues/640
+Signed-off-by: Quanye Yang <quanyeyang@proton.me>
+Reviewed-by: Matthieu Baerts (NGI0) <matttbe@kernel.org>
+Signed-off-by: Matthieu Baerts (NGI0) <matttbe@kernel.org>
+Fixes: d9ca1de8c0cd ("mptcp: move page frag allocation in mptcp_sendmsg()")
+Link: https://patch.msgid.link/20261116-net-mptcp-misc-fixes-7-4-rc4-v1-2-bf7656de653e@kernel.org
+Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+---
+--- a/net/mptcp/protocol.c
++++ b/net/mptcp/protocol.c
+@@ -2027,8 +2027,10 @@ out:
+ 	return copied;
+ 
+ do_error:
+-	if (copied)
++	if (copied) {
++		__mptcp_push_pending(sk, msg->msg_flags);
+ 		goto out;
++	}
+ 
+ 	copied = sk_stream_error(sk, msg->msg_flags, ret);
+ 	goto out;

@@ -1,0 +1,63 @@
+From d7c650916aa1db338b39aa527594d18d557436fe Mon Sep 17 00:00:00 2001
+From: "Matthieu Baerts (NGI0)" <matttbe@kernel.org>
+Date: Mon, 16 Nov 2026 23:06:11 +0100
+Subject: [PATCH] mptcp: push queued data on passive TFO subflows becoming
+ established
+
+With TCP Fast Open, the data written by an MPTCP server before the 3rd
+ACK is not sent when this ACK arrives, but only when another event
+triggers a push, e.g. new data from the peer. With a request/response
+protocol, the client waits for the reply, which can then stay stuck.
+
+A SYN with a valid TFO cookie creates a child socket right away, which
+can be accepted while its subflow is still in the SYN_RECV state. The
+MPTCP socket is already in the ESTABLISHED state: send() puts the data
+in its write queue, but this data cannot be pushed to the subflow before
+it is established, see __mptcp_subflow_active(). When the third ACK,
+with the MP_CAPABLE option, arrives, check_fully_established() marks
+the subflow as fully established, but nothing pushes the pending data:
+this ACK has no DSS option, so ack_update_msk() is not called.
+
+The fix used here is to push the pending data when a passive TFO subflow
+becomes fully established. Checking subflow->is_mptfo is not enough:
+since commit e00b63056fb4 ("mptcp: fastopen: only mark MPTFO subflows
+with SYN data"), it is not set when the SYN has no data, while a child
+is also created in this case. syn_fastopen_child is then used instead.
+
+This issue has been reported by a user of proxies over MPTCP: the
+clients put their requests in the SYN, and the replies from the targets
+close to the server were stuck. It has been reproduced with new
+Packetdrill tests, where the server writes data before the third ACK,
+after a SYN with and without data. Without this patch, and before the
+earlier commit "mptcp: arm the rtx timer if a push leaves data behind",
+this data was not sent:
+
+  server-tfo-write-before-3rd-ack.pkt:24: error handling packet: Timed out waiting for packet
+
+Since this earlier commit, this data is sent, but only when the MPTCP
+retransmission timer fires, here after one second, as the tests increase
+its interval:
+
+  server-tfo-write-before-3rd-ack.pkt:24: error handling packet: timing error: expected outbound packet at 0.237174 sec but happened at 1.181857 sec; tolerance 0.100000 sec
+
+Fixes: 36b122baf6a8 ("mptcp: add subflow_v(4,6)_send_synack()")
+Cc: stable@vger.kernel.org
+Suggested-by: Petar Sakic <petar.sakic@ink.fish>
+Suggested-by: T S Rameshkumar <rameshkumar.t@phytecembedded.in>
+Reported-by: Petar Sakic <petar.sakic@ink.fish>
+Closes: https://lore.kernel.org/mptcp/CAFPPu1gU2Y-D+d4i3F0MoNkYK+e1U+=X3qf6QycjfKBw+8snPg@mail.gmail.com/
+Signed-off-by: Matthieu Baerts (NGI0) <matttbe@kernel.org>
+Link: https://patch.msgid.link/20261116-net-mptcp-misc-fixes-7-4-rc4-v1-4-bf7656de653e@kernel.org
+Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+---
+--- a/net/mptcp/options.c
++++ b/net/mptcp/options.c
+@@ -1063,6 +1063,8 @@ set_fully_established:
+ 
+ 	mptcp_data_lock(sk);
+ 	__mptcp_subflow_fully_established(msk, subflow, mp_opt);
++	if (tcp_sk(ssk)->syn_fastopen_child)
++		__mptcp_check_push(sk, ssk);
+ 	mptcp_data_unlock(sk);
+ 
+ check_notify:

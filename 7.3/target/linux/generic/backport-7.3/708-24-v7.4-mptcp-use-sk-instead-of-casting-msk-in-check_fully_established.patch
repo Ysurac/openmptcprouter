@@ -1,0 +1,46 @@
+From bb6081907c60fd49c56715bd231ac2d92f62967d Mon Sep 17 00:00:00 2001
+From: "Matthieu Baerts (NGI0)" <matttbe@kernel.org>
+Date: Mon, 16 Nov 2026 23:06:10 +0100
+Subject: [PATCH] mptcp: use sk instead of casting msk in
+ check_fully_established()
+
+The MPTCP socket is cast to a struct sock in check_fully_established(),
+to take its data lock. The next commits need it more, to push the
+pending data.
+
+Add a local 'sk' variable instead of casting msk each time: no
+functional change.
+
+The 'Fixes' tag here below is the same as the one from the next
+commits: this patch is needed to fix the issues introduced by this
+commit ID.
+
+Fixes: 36b122baf6a8 ("mptcp: add subflow_v(4,6)_send_synack()")
+Cc: stable@vger.kernel.org
+Signed-off-by: Matthieu Baerts (NGI0) <matttbe@kernel.org>
+Link: https://patch.msgid.link/20261116-net-mptcp-misc-fixes-7-4-rc4-v1-3-bf7656de653e@kernel.org
+Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+---
+--- a/net/mptcp/options.c
++++ b/net/mptcp/options.c
+@@ -982,6 +982,8 @@ static bool check_fully_established(stru
+ 				    struct sk_buff *skb,
+ 				    struct mptcp_options_received *mp_opt)
+ {
++	struct sock *sk = (struct sock *)msk;
++
+ 	/* here we can process OoO, in-window pkts, only in-sequence 4th ack
+ 	 * will make the subflow fully established
+ 	 */
+@@ -1043,9 +1045,9 @@ set_fully_established:
+ 	if (mp_opt->deny_join_id0)
+ 		WRITE_ONCE(msk->pm.remote_deny_join_id0, true);
+ 
+-	mptcp_data_lock((struct sock *)msk);
++	mptcp_data_lock(sk);
+ 	__mptcp_subflow_fully_established(msk, subflow, mp_opt);
+-	mptcp_data_unlock((struct sock *)msk);
++	mptcp_data_unlock(sk);
+ 
+ check_notify:
+ 	/* if the subflow is not already linked into the conn_list, we can't

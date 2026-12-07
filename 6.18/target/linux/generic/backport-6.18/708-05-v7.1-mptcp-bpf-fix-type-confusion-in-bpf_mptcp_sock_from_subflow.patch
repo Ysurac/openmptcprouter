@@ -1,0 +1,33 @@
+From 7995b216a731db657f356f6ae37a42f445b9a0ec Mon Sep 17 00:00:00 2001
+From: "Matthieu Baerts (NGI0)" <matttbe@kernel.org>
+Date: Mon, 4 May 2026 21:04:50 +0000
+Subject: [PATCH] mptcp: bpf: Fix type confusion in
+ bpf_mptcp_sock_from_subflow()
+
+bpf_mptcp_sock_from_subflow() only checks if sk->sk_protocol is
+IPPROTO_TCP, but RAW socket can bypass it:
+
+  socket(AF_INET, SOCK_RAW, IPPROTO_TCP)
+
+In this case, it would NOT be valid to call sk_is_mptcp() which will
+assume sk is a pointer to a struct tcp_sock, and wrongly checks for:
+tcp_sk(sk)->is_mptcp.
+
+Fixes: 3bc253c2e652 ("bpf: Add bpf_skc_to_mptcp_sock_proto")
+Signed-off-by: Matthieu Baerts (NGI0) <matttbe@kernel.org>
+Signed-off-by: Kuniyuki Iwashima <kuniyu@google.com>
+Signed-off-by: Martin KaFai Lau <martin.lau@kernel.org>
+Reviewed-by: Kuniyuki Iwashima <kuniyu@google.com>
+Link: https://patch.msgid.link/20260504210610.180150-4-kuniyu@google.com
+---
+--- a/net/mptcp/bpf.c
++++ b/net/mptcp/bpf.c
+@@ -14,7 +14,7 @@
+ 
+ struct mptcp_sock *bpf_mptcp_sock_from_subflow(struct sock *sk)
+ {
+-	if (sk && sk_fullsock(sk) && sk->sk_protocol == IPPROTO_TCP && sk_is_mptcp(sk))
++	if (sk && sk_fullsock(sk) && sk_is_tcp(sk) && sk_is_mptcp(sk))
+ 		return mptcp_sk(mptcp_subflow_ctx(sk)->conn);
+ 
+ 	return NULL;

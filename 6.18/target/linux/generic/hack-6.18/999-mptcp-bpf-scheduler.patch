@@ -275,7 +275,7 @@ index 8a16672b94e23..eff7975b7c240 100644
 +
  struct mptcp_sock *bpf_mptcp_sock_from_subflow(struct sock *sk)
  {
- 	if (sk && sk_fullsock(sk) && sk->sk_protocol == IPPROTO_TCP && sk_is_mptcp(sk))
+ 	if (sk && sk_fullsock(sk) && sk_is_tcp(sk) && sk_is_mptcp(sk))
 @@ -104,6 +283,9 @@ static int __init bpf_mptcp_kfunc_init(void)
  	ret = register_btf_fmodret_id_set(&bpf_mptcp_fmodret_set);
  	ret = ret ?: register_btf_kfunc_id_set(BPF_PROG_TYPE_STRUCT_OPS,
