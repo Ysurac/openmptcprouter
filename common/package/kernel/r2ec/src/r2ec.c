@@ -41,6 +41,10 @@ struct r2ec {
 	struct mutex lock;
 };
 
+/*
+ * Not the textbook (crc << 1) ^ poly: this is calc_crc8() of the Teltonika
+ * driver as is, which the STM32 firmware expects. Do not "fix" it.
+ */
 static u8 r2ec_crc8(const u8 *data, size_t len)
 {
 	u8 crc = 0xff;
