@@ -27,28 +27,24 @@ _get_repo() (
 )
 
 OMR_DIST=${OMR_DIST:-openmptcprouter}
-OMR_HOST=${OMR_HOST:-$(curl -sS ifconfig.co)}
 OMR_PORT=${OMR_PORT:-80}
 OMR_KEEPBIN=${OMR_KEEPBIN:-no}
 OMR_IMG=${OMR_IMG:-yes}
 OMR_LOG=${OMR_LOG:-no}
-#OMR_UEFI=${OMR_UEFI:-yes}
 OMR_PARTSIZE=${OMR_PARTSIZE:-512}
 OMR_PACKAGES=${OMR_PACKAGES:-full}
 OMR_ALL_PACKAGES=${OMR_ALL_PACKAGES:-no}
 OMR_TARGET=${OMR_TARGET:-x86_64}
 OMR_TARGET_CONFIG="config-$OMR_TARGET"
 UPSTREAM=${UPSTREAM:-no}
-#SYSLOG=${SYSLOG:-busybox-syslogd}
-#SYSLOG=${SYSLOG:-syslog-ng}
+# SYSLOG: logd, busybox-syslogd or syslog-ng
 SYSLOG=${SYSLOG:-logd}
 OMR_KERNEL=${OMR_KERNEL:-6.18}
 SHORTCUT_FE=${SHORTCUT_FE:-no}
 DISABLE_FAILSAFE=${DISABLE_FAILSAFE:-no}
-#OMR_RELEASE=${OMR_RELEASE:-$(git describe --tags `git rev-list --tags --max-count=1` | sed 's/^\([0-9.]*\).*/\1/')}
-#OMR_RELEASE=${OMR_RELEASE:-$(git tag --sort=committerdate | tail -1)}
 OMR_RELEASE=${OMR_RELEASE:-$(git describe --tags `git rev-list --tags --max-count=1` | tail -1)}
-OMR_REPO=${OMR_REPO:-http://$OMR_HOST:$OMR_PORT/release/$OMR_RELEASE-$OMR_KERNEL/$OMR_TARGET}
+# Only ask ifconfig.co for the public IP when neither OMR_REPO nor OMR_HOST is set
+OMR_REPO=${OMR_REPO:-http://${OMR_HOST:-$(curl -sS ifconfig.co)}:$OMR_PORT/release/$OMR_RELEASE-$OMR_KERNEL/$OMR_TARGET}
 
 OMR_FEED_URL="${OMR_FEED_URL:-https://github.com/ysurac/openmptcprouter-feeds}"
 OMR_FEED_SRC="${OMR_FEED_SRC:-develop}"
@@ -64,7 +60,6 @@ OMR_LIBC=${OMR_LIBC:-musl}
 
 if [ ! -f "$OMR_TARGET_CONFIG" ]; then
 	echo "Target $OMR_TARGET not found !"
-	#exit 1
 fi
 
 # Package architecture, from the OpenWrt subtarget of the target config:
@@ -95,16 +90,23 @@ case "$OMR_SUBTARGET" in
 		OMR_REAL_TARGET=${OMR_TARGET} ;;
 esac
 
+case "$OMR_KERNEL" in
+	6.18|7.3|7.4) ;;
+	*) echo "Kernel $OMR_KERNEL is not supported, use 6.18, 7.3 or 7.4"; exit 1 ;;
+esac
+
+# feeds/ is shared by every target and kernel, and each run resets and patches
+# it: one build at a time in this directory
+mkdir -p feeds
+exec 9>feeds/.build.lock
+flock -n 9 || { echo "Waiting for the other build using feeds/ to end..."; flock 9; }
+
 if [ "$ONLY_PREPARE" != "yes" ]; then
-	#_get_repo source https://github.com/ysurac/openmptcprouter-source "master"
 	if [ "$OMR_OPENWRT" = "default" ]; then
-		if [ "$OMR_KERNEL" = "6.18" ] || [ "$OMR_KERNEL" = "7.3" ] || [ "$OMR_KERNEL" = "7.4" ]; then
-			# Kernels 7.3 and 7.4 use the same OpenWRT as 6.18, generic kernel patches are in 7.3/ and 7.4/
-			_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "93477593b9afd677777daaabdc4726d150d7d658"
-			_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "3bb823c6154eb44c1ab5bd7c772d1ab3b7ea1a32"
-			_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "925bc56c5c7080616056248c0f90796067e58852"
-			_get_repo feeds/${OMR_KERNEL}/routing ${OMR_OPENWRT_GIT}/openwrt/routing "ea8633da9c461a9bdc62a0323439d31180762e03"
-		fi
+		# Kernels 7.3 and 7.4 use the same OpenWRT as 6.18, generic kernel patches are in 7.3/ and 7.4/
+		_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "93477593b9afd677777daaabdc4726d150d7d658"
+		_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "3bb823c6154eb44c1ab5bd7c772d1ab3b7ea1a32"
+		_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "925bc56c5c7080616056248c0f90796067e58852"
 	elif [ "$OMR_OPENWRT" = "coolsnowwolfmix" ]; then
 		_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/coolsnowwolf/lede.git "master"
 		_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "master"
@@ -117,12 +119,10 @@ if [ "$ONLY_PREPARE" != "yes" ]; then
 		_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "main"
 		_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "main"
 		_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "main"
-		_get_repo feeds/${OMR_KERNEL}/routing ${OMR_OPENWRT_GIT}/openwrt/routing "main"
 	else
 		_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "${OMR_OPENWRT}"
 		_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "${OMR_OPENWRT}"
 		_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "${OMR_OPENWRT}"
-		_get_repo feeds/${OMR_KERNEL}/routing ${OMR_OPENWRT_GIT}/openwrt/routing "${OMR_OPENWRT}"
 	fi
 fi
 
@@ -148,19 +148,9 @@ if [ "$ONLY_GET_REPO" = "yes" ]; then
 	exit 0
 fi
 rm -rf "$OMR_TARGET/${OMR_KERNEL}/source/files" "$OMR_TARGET/${OMR_KERNEL}/source/tmp"
-#rm -rf "$OMR_TARGET/${OMR_KERNEL}/source/target/linux/mediatek/patches-4.14"
-#rm -rf "$OMR_TARGET/${OMR_KERNEL}/source/package/boot/uboot-mediatek"
-#rm -rf "$OMR_TARGET/${OMR_KERNEL}/source/package/boot/arm-trusted-firmware-mediatek"
 echo "rm -rf $OMR_TARGET/${OMR_KERNEL}/source/package/boot/uboot-mvebu"
 rm -rf "${OMR_TARGET}/${OMR_KERNEL}/source/package/boot/uboot-mvebu"
 
-# Remove current dwarves directory to replace with fixed package
-#rm -rf "${OMR_TARGET}/${OMR_KERNEL}/source/tools/dwarves"
-
-
-	# There is many customization to support rutx and this seems to break other ipq40xx, so dirty workaround for now
-#	[ -d "$OMR_TARGET/${OMR_KERNEL}/source/target/linux/ipq40xx" ] && mv -f "$OMR_TARGET/${OMR_KERNEL}/source/target/linux/ipq40xx" "$OMR_TARGET/${OMR_KERNEL}/source/target/linux/ipq40xx.old"
-#	cp -rf root/* "$OMR_TARGET/${OMR_KERNEL}/source"
 	echo "cp -rf common/* $OMR_TARGET/${OMR_KERNEL}/source"
 	cp -rf common/* "$OMR_TARGET/${OMR_KERNEL}/source"
 	# Old OMR overlay, now included in OpenWrt 102-fix-arm32-build-error-against-GCC-15.3.patch
@@ -169,8 +159,6 @@ rm -rf "${OMR_TARGET}/${OMR_KERNEL}/source/package/boot/uboot-mvebu"
 	rm -f "$OMR_TARGET/${OMR_KERNEL}/source/package/boot/uboot-sunxi/patches/001-scripts-dtc-drop-yaml-in-DT-validation.patch"
 	echo "cp -rf ${OMR_KERNEL}/* $OMR_TARGET/${OMR_KERNEL}/source"
 	cp -rf ${OMR_KERNEL}/* "$OMR_TARGET/${OMR_KERNEL}/source"
-#	rm -rf "$OMR_TARGET/${OMR_KERNEL}/source/target/linux/ipq40xx"
-#	mv -f "$OMR_TARGET/${OMR_KERNEL}/source/target/linux/ipq40xx.old" "$OMR_TARGET/${OMR_KERNEL}/source/target/linux/ipq40xx"
 if [ -n "$CUSTOM_FEED" ] && [ -d ${CUSTOM_FEED}/source/${OMR_TARGET}/${OMR_KERNEL} ]; then
 	echo "Copy ${CUSTOM_FEED}/source/${OMR_TARGET}/${OMR_KERNEL}/* to $OMR_TARGET/${OMR_KERNEL}/source"
 	cp -rf ${CUSTOM_FEED}/source/${OMR_TARGET}/${OMR_KERNEL}/* "$OMR_TARGET/${OMR_KERNEL}/source"
@@ -198,67 +186,30 @@ if [ -n "$CUSTOM_FEED" ]; then
 	echo "src-link ${OMR_DIST} $(readlink -f ${CUSTOM_FEED})" >> "$OMR_TARGET/${OMR_KERNEL}/source/feeds.conf"
 fi
 
-if [ "$OMR_KERNEL" != "6.18" ] && [ "$OMR_KERNEL" != "7.3" ] && [ "$OMR_KERNEL" != "7.4" ]; then
-	if [ "$OMR_DIST" = "openmptcprouter" ]; then
-		cat > "$OMR_TARGET/${OMR_KERNEL}/source/package/system/opkg/files/customfeeds.conf" <<-EOF
-		src/gz openwrt_luci http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/luci
-		src/gz openwrt_packages http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/packages
-		src/gz openwrt_base http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/base
-		src/gz openwrt_routing http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/routing
-		src/gz openwrt_telephony http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/telephony
-		EOF
-	elif [ -n "$OMR_PACKAGES_URL" ]; then
-		cat > "$OMR_TARGET/${OMR_KERNEL}/source/package/system/opkg/files/customfeeds.conf" <<-EOF
-		src/gz openwrt_luci ${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/luci
-		src/gz openwrt_packages ${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/packages
-		src/gz openwrt_base ${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/base
-		src/gz openwrt_routing ${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/routing
-		src/gz openwrt_telephony ${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/telephony
-		EOF
-	else
-	#	cat > "$OMR_TARGET/${OMR_KERNEL}/source/package/system/opkg/files/customfeeds.conf" <<-EOF
-	#	src/gz openwrt_luci http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/luci
-	#	src/gz openwrt_packages http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/packages
-	#	src/gz openwrt_base http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/base
-	#	src/gz openwrt_routing http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/routing
-	#	src/gz openwrt_telephony http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/telephony
-	#	EOF
-		# Force use of opkg ipk packages
-		cat > "$OMR_TARGET/${OMR_KERNEL}/source/package/system/opkg/files/customfeeds.conf" <<-EOF
-		src/gz openwrt_luci http://downloads.openwrt.org/releases/packages-24.10/${OMR_REAL_TARGET}/luci
-		src/gz openwrt_packages http://downloads.openwrt.org/releases/packages-24.10/${OMR_REAL_TARGET}/packages
-		src/gz openwrt_base http://downloads.openwrt.org/releases/packages-24.10/${OMR_REAL_TARGET}/base
-		src/gz openwrt_routing http://downloads.openwrt.org/releases/packages-24.10/${OMR_REAL_TARGET}/routing
-		src/gz openwrt_telephony http://downloads.openwrt.org/releases/packages-24.10/${OMR_REAL_TARGET}/telephony
-		EOF
-	fi
+if [ "$OMR_DIST" = "openmptcprouter" ]; then
+	cat > "$OMR_TARGET/${OMR_KERNEL}/source/package/system/apk/files/customfeeds.list" <<-EOF
+	http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/luci/packages.adb
+	http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/packages/packages.adb
+	http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/base/packages.adb
+	http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/routing/packages.adb
+	http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/telephony/packages.adb
+	EOF
+elif [ -n "$OMR_PACKAGES_URL" ]; then
+	cat > "$OMR_TARGET/${OMR_KERNEL}/source/package/system/apk/files/customfeeds.list" <<-EOF
+	${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/luci/packages.adb
+	${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/packages/packages.adb
+	${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/base/packages.adb
+	${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/routing/packages.adb
+	${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/telephony/packages.adb
+	EOF
 else
-	if [ "$OMR_DIST" = "openmptcprouter" ]; then
-		cat > "$OMR_TARGET/${OMR_KERNEL}/source/package/system/apk/files/customfeeds.list" <<-EOF
-		http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/luci/packages.adb
-		http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/packages/packages.adb
-		http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/base/packages.adb
-		http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/routing/packages.adb
-		http://packages.openmptcprouter.com/${OMR_RELEASE}/${OMR_REAL_TARGET}/telephony/packages.adb
-		EOF
-	elif [ -n "$OMR_PACKAGES_URL" ]; then
-		cat > "$OMR_TARGET/${OMR_KERNEL}/source/package/system/apk/files/customfeeds.list" <<-EOF
-		${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/luci/packages.adb
-		${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/packages/packages.adb
-		${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/base/packages.adb
-		${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/routing/packages.adb
-		${OMR_PACKAGES_URL}/${OMR_RELEASE}/${OMR_REAL_TARGET}/telephony/packages.adb
-		EOF
-	else
-		cat > "$OMR_TARGET/${OMR_KERNEL}/source/package/system/apk/files/customfeeds.list" <<-EOF
-		http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/luci/packages.adb
-		http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/packages/packages.adb
-		http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/base/packages.adb
-		http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/routing/packages.adb
-		http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/telephony/packages.adb
-		EOF
-	fi
-
+	cat > "$OMR_TARGET/${OMR_KERNEL}/source/package/system/apk/files/customfeeds.list" <<-EOF
+	http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/luci/packages.adb
+	http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/packages/packages.adb
+	http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/base/packages.adb
+	http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/routing/packages.adb
+	http://downloads.openwrt.org/snapshots/packages/${OMR_REAL_TARGET}/telephony/packages.adb
+	EOF
 fi
 
 if [ -f $OMR_TARGET_CONFIG ]; then
@@ -278,10 +229,6 @@ else
 	CONFIG_VERSION_NUMBER="${OMR_RELEASE}-${OMR_FEED_SRC}-$(git -C "$OMR_FEED" rev-parse --short HEAD)"
 	EOF
 fi
-#if [ "${OMR_KERNEL}" = "5.14" ]; then
-#	echo 'CONFIG_KERNEL_GIT_CLONE_URI="https://github.com/multipath-tcp/mptcp_net-next.git"' >> "$OMR_TARGET/${OMR_KERNEL}/source/.config"
-#	echo 'CONFIG_KERNEL_GIT_REF="78828adaef8fe9b69f9a8c4b60f74b01c5a31c7a"' >> "$OMR_TARGET/${OMR_KERNEL}/source/.config"
-#fi
 if [ "$OMR_ALL_PACKAGES" = "yes" ]; then
 	echo 'CONFIG_ALL=y' >> "$OMR_TARGET/${OMR_KERNEL}/source/.config"
 	echo 'CONFIG_ALL_NONSHARED=y' >> "$OMR_TARGET/${OMR_KERNEL}/source/.config"
@@ -344,8 +291,6 @@ else
 	echo "# CONFIG_PACKAGE_shortcut-fe is not set" >> "$OMR_TARGET/${OMR_KERNEL}/source/.config"
 fi
 if [ "$OMR_TARGET" != "x86_64" ] && [ "$OMR_TARGET" != "x86" ]; then
-#	echo "# CONFIG_PACKAGE_kmod-r8125 is not set" >> "$OMR_TARGET/${OMR_KERNEL}/source/.config"
-#	echo "# CONFIG_PACKAGE_kmod-r8168 is not set" >> "$OMR_TARGET/${OMR_KERNEL}/source/.config"
 	echo "CONFIG_PACKAGE_kmod-r8168=m" >> "$OMR_TARGET/${OMR_KERNEL}/source/.config"
 fi
 
@@ -431,100 +376,16 @@ fi
 
 cd "$OMR_TARGET/${OMR_KERNEL}/source"
 
-#if [ "$OMR_UEFI" = "yes" ] && [ "$OMR_TARGET" = "x86_64" ]; then 
-#	echo "Checking if UEFI patch is set or not"
-#	if [ "$(grep 'EFI_IMAGES' target/linux/x86/image/Makefile)" = "" ]; then
-#		patch -N -p1 -s < ../../../patches/uefi.patch
-#	fi
-#	echo "Done"
-#else
-#	if [ "$(grep 'EFI_IMAGES' target/linux/x86/image/Makefile)" != "" ]; then
-#		patch -N -R -p1 -s < ../../../patches/uefi.patch
-#	fi
-#fi
-
-#if [ "$OMR_TARGET" = "x86_64" ]; then 
-#	echo "Checking if Hyper-V patch is set or not"
-#	if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/images.patch; then
-#		patch -N -p1 -s < ../../../patches/images.patch
-#	fi
-#	echo "Done"
-#fi
-
-if [ "$OMR_KERNEL" != "6.18" ] && [ "$OMR_KERNEL" != "7.3" ] && [ "$OMR_KERNEL" != "7.4" ]; then
-	echo "Checking if No check patch is set or not"
-	if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/nocheck.patch; then
-		echo "apply..."
-		patch -N -p1 -s < ../../../patches/nocheck.patch
-	fi
-	echo "Done"
-else
-	echo "Checking if No check patch is set or not"
-	if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/nocheck.6.6.patch; then
-		echo "apply..."
-		patch -N -p1 -s < ../../../patches/nocheck.6.6.patch
-	fi
-	echo "Done"
+echo "Checking if No check patch is set or not"
+if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/nocheck.6.6.patch; then
+	echo "apply..."
+	patch -N -p1 -s < ../../../patches/nocheck.6.6.patch
 fi
-
-if [ "$OMR_KERNEL" != "6.18" ] && [ "$OMR_KERNEL" != "7.3" ] && [ "$OMR_KERNEL" != "7.4" ]; then
-	echo "Checking if Nanqinlang patch is set or not"
-	if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/nanqinlang.patch; then
-		echo "apply..."
-		patch -N -p1 -s < ../../../patches/nanqinlang.patch
-	fi
-	echo "Done"
-fi
-
-echo "Checking if Meson patch is set or not"
 echo "Done"
-
-#echo "Checking if remove_abi patch is set or not"
-#if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/remove_abi.patch; then
-#	echo "apply..."
-#	patch -N -p1 -s < ../../../patches/remove_abi.patch
-#fi
-#echo "Done"
-
-#echo "Checking if ipt-nat patch is set or not"
-#if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/ipt-nat6.patch; then
-#	echo "apply..."
-#	patch -N -p1 -s < ../../../patches/ipt-nat6.patch
-#fi
-#echo "Done"
-
-#echo "Checking if opkg install arguement too long patch is set or not"
-#if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/package-too-long.patch; then
-#	echo "apply..."
-#	patch -N -p1 -s < ../../../patches/package-too-long.patch
-#fi
-#echo "Done"
-
-#echo "Download via IPv4"
-#if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/download-ipv4.patch; then
-#	patch -N -p1 -s < ../../../patches/download-ipv4.patch
-#fi
-#echo "Done"
-
-#echo "Remove check rsync"
-#if [ "$(grep rsync include/prereq-build.mk)" != "" ]; then
-#	patch -N -p1 -s < ../../../patches/check-rsync.patch
-#fi
-#echo "Done"
 
 if [ -f package/boot/uboot-rockchip/patches/100-rockchip-rk3328-Add-support-for-FriendlyARM-NanoPi-R.patch ]; then
 	rm -f package/boot/uboot-rockchip/patches/100-rockchip-rk3328-Add-support-for-FriendlyARM-NanoPi-R.patch
 fi
-
-#echo "Patch protobuf wrong hash"
-#patch -N -R -p1 -s < ../../../patches/protobuf_hash.patch
-#echo "Done"
-
-#echo "Remove gtime dependency"
-#if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/gtime.patch; then
-#	patch -N -p1 -s < ../../../patches/gtime.patch
-#fi
-#echo "Done"
 
 echo "Add Teltonika RUTX devices to ipq40xx"
 # Image definitions and DTS are in common/target/linux/ipq40xx, the boards
@@ -571,32 +432,11 @@ echo "Done"
 NOT_SUPPORTED="0"
 
 if [ "$OMR_KERNEL" = "6.18" ]; then
-	echo "Set to kernel 6.18 for x86 arch"
-	find target/linux/x86 -type f -name Makefile -exec sed -i 's%KERNEL_PATCHVER:=6.6%KERNEL_PATCHVER:=6.18%g' {} \;
-	find target/linux/x86 -type f -name Makefile -exec sed -i 's%KERNEL_PATCHVER:=6.12%KERNEL_PATCHVER:=6.18%g' {} \;
-	echo "Done"
-	echo "Set to kernel 6.18 for mediatek"
-	find target/linux/mediatek -type f -name Makefile -exec sed -i 's%KERNEL_PATCHVER:=6.12%KERNEL_PATCHVER:=6.18%g' {} \;
-	echo "Done"
-	echo "Set to kernel 6.18 for bcm27xx"
-	find target/linux/bcm27xx -type f -name Makefile -exec sed -i 's%KERNEL_PATCHVER:=6.12%KERNEL_PATCHVER:=6.18%g' {} \;
-	echo "Done"
-	echo "Set to kernel 6.18 for qualcommax"
-	find target/linux/qualcommax -type f -name Makefile -exec sed -i 's%KERNEL_PATCHVER:=6.12%KERNEL_PATCHVER:=6.18%g' {} \;
-	echo "Done"
-	echo "Set to kernel 6.18 for ipq40xx"
-	find target/linux/ipq40xx -type f -name Makefile -exec sed -i 's%KERNEL_PATCHVER:=6.12%KERNEL_PATCHVER:=6.18%g' {} \;
-	echo "Done"
-	echo "Set to kernel 6.18 for ipq806x"
-	find target/linux/ipq806x -type f -name Makefile -exec sed -i 's%KERNEL_PATCHVER:=6.12%KERNEL_PATCHVER:=6.18%g' {} \;
-	echo "Done"
 	echo "CONFIG_VERSION_CODE=6.18" >> ".config"
 	echo "# CONFIG_PACKAGE_kmod-gpio-button-hotplug is not set" >> ".config"
 	echo "# CONFIG_PACKAGE_kmod-meraki-mx100 is not set" >> ".config"
 	echo "# CONFIG_PACKAGE_kmod-gpio-nct5104d is not set" >> ".config"
 	echo "# CONFIG_PACKAGE_kmod-r8168 is not set" >> ".config"
-#	echo "# CONFIG_PACKAGE_kmod-r8125 is not set" >> ".config"
-#	echo "# CONFIG_PACKAGE_kmod-r8125-rss is not set" >> ".config"
 	echo "# CONFIG_PACKAGE_kmod-r8126 is not set" >> ".config"
 	echo "# CONFIG_PACKAGE_kmod-r8126-rss is not set" >> ".config"
 	echo "# CONFIG_PACKAGE_kmod-button-hotplug is not set" >> ".config"
@@ -620,7 +460,6 @@ if [ "$OMR_KERNEL" = "6.18" ]; then
 	fi
 	echo 'CONFIG_EXTRA_OPTIMIZATION="-fno-caller-saves -fno-plt -Wno-stringop-truncation -Wno-stringop-overread -Wno-calloc-transposed-args -Wno-error=int-conversion"' >> ".config"
 	# Remove for now packages that doesn't compile
-	#rm -rf package/kernel/mt76
 	rm -rf package/kernel/rtl8812au-ct
 	rm -rf package/kernel/r8101
 	rm -rf package/utils/bcm27xx-utils
@@ -631,21 +470,6 @@ if [ "$OMR_KERNEL" = "6.18" ]; then
 	rm -f target/linux/ipq806x/patches-6.18/301-net-stmmac-dwmac1000-don-t-discard-frames-with-only-.patch
 	rm -f target/linux/ipq806x/patches-6.18/302-net-stmmac-dwmac1000-stop-hardware-from-dropping-che.patch
 	rm -f target/linux/mediatek/patches-6.18/091-v7.1-drm-gem-dma-Support-dedicated-DMA-device-for-allocat.patch
-	#rm -f package/kernel/mac80211/patches/build/200-Revert-wifi-iwlwifi-Use-generic-thermal_zone_get_tri.patch
-	#rm -f package/kernel/mac80211/patches/build/210-revert-split-op.patch
-	#rm -f package/kernel/mac80211/patches/subsys/301-mac80211-sta-randomize-BA-session-dialog-token-alloc.patch
-	#rm -f package/kernel/mac80211/patches/build/240-backport_genl_split_ops.patch
-	#rm -f package/kernel/mac80211/patches/build/250-backport_iwlwifi_thermal.patch
-	#rm -f package/kernel/rtl8812au-ct/patches/099-cut-linkid-linux-version-code-conditionals.patch
-	#rm -f package/kernel/rtl8812au-ct/patches/100-api_update.patch
-	#echo 'CONFIG_KERNEL_GIT_CLONE_URI="https://github.com/multipath-tcp/mptcp_net-next.git"' >> ".config"
-	#echo 'CONFIG_KERNEL_GIT_REF="92590173530711151d50d13b145a9621b5e8d239"' >> ".config"
-	#rm -f target/linux/generic/pending-6.12/510-block-add-uImage.FIT-subimage-block-driver.patch
-	#rm -f target/linux/generic/hack-6.12/735-net-phy-realtek-rtl8261n.patch
-	#rm -f target/linux/generic/backport-6.12/753-v6.15-net-ethernet-mediatek-add-EEE-support.patch
-	#rm -f target/linux/generic/pending-6.12/738-01-net-ethernet-mtk_eth_soc-reduce-rx-ring-size-for-older.patch
-	#rm -f target/linux/generic/pending-6.12/454-nvmem-implement-block-NVMEM-provider.patch
-	#rm -f toolchain/musl/patches/100-tools-Rework-adding-of-CFI-annotations.patch
 	echo 'CONFIG_PACKAGE_apk-openssl=y' >> ".config"
 	if [ ! -d target/linux/`sed -nE 's/CONFIG_TARGET_([a-z0-9]*)=y/\1/p' ".config" | tr -d "\n"`/patches-6.18 ]; then
 		echo "Sorry but kernel 6.18 is not supported on your arch yet"
@@ -803,32 +627,18 @@ if [ "$OMR_KERNEL" = "7.4" ]; then
 	fi
 fi
 
-#rm -rf feeds/packages/libs/libwebp
 cd "../../.."
 rm -rf feeds/${OMR_KERNEL}/luci/modules/luci-mod-network
 
 if [ -d feeds/${OMR_KERNEL}/${OMR_DIST}/luci-mod-status ]; then
 	rm -rf feeds/${OMR_KERNEL}/luci/modules/luci-mod-status
-elif [ "$OMR_KERNEL" = "6.18" ] || [ "$OMR_KERNEL" = "7.3" ] || [ "$OMR_KERNEL" = "7.4" ]; then
+else
 	cd feeds/${OMR_KERNEL}
 	if ! patch -Rf -N -p1 -s --dry-run < ../../patches/luci-syslog-wrapper.patch; then
 		patch -N -p1 -s < ../../patches/luci-syslog-wrapper.patch
 	fi
 	cd -
-else
-	cd feeds/${OMR_KERNEL}
-	if ! patch -Rf -N -p1 -s --dry-run < ../../patches/luci-syslog.patch; then
-		patch -N -p1 -s < ../../patches/luci-syslog.patch
-	fi
-	cd -
 fi
-
-#cd feeds/${OMR_KERNEL}
-#if ! patch -Rf -N -p1 -s --dry-run < ../../patches/luci-unbound-logread.patch; then
-#	patch -N -p1 -s < ../../patches/luci-unbound-logread.patch
-#fi
-#cd -
-
 
 [ -d feeds/${OMR_KERNEL}/${OMR_DIST}/luci-app-statistics ] && rm -rf feeds/${OMR_KERNEL}/luci/applications/luci-app-statistics
 [ -d feeds/${OMR_KERNEL}/${OMR_DIST}/luci-proto-modemmanager ] && rm -rf feeds/${OMR_KERNEL}/luci/protocols/luci-proto-modemmanager
@@ -846,20 +656,13 @@ echo "Add Occitan translation support"
 cd feeds/${OMR_KERNEL}
 if ! patch -Rf -N -p1 -s --dry-run < ../../patches/luci-occitan.patch; then
 	patch -N -p1 -s < ../../patches/luci-occitan.patch
-	#sh feeds/luci/build/i18n-add-language.sh oc
 fi
 # openwrt/luci#8893: wifi-iface sections spanning several radios (MLO), used by
-# the multi-radio wireless.js in the OMR luci-mod-network. Not on 6.6, whose
-# older LuCI the patch doesn't fit: single-radio networks work without it
+# the multi-radio wireless.js in the OMR luci-mod-network, if it applies
 if ! patch -Rf -N -p1 -s --dry-run < ../../patches/luci-wifi-multi-radio.patch >/dev/null 2>&1 && \
    patch -N -p1 -s --dry-run < ../../patches/luci-wifi-multi-radio.patch >/dev/null 2>&1; then
 	patch -N -p1 -s < ../../patches/luci-wifi-multi-radio.patch
 fi
-#if [ -d luci/modules/luci-mod-status ]; then
-#	if ! patch -Rf -N -p1 -s --dry-run < ../../patches/luci-nftables.patch; then
-#		patch -N -p1 -s < ../../patches/luci-nftables.patch
-#	fi
-#fi
 
 cd ../..
 [ -d $OMR_FEED/luci-base/po/oc ] && cp -rf $OMR_FEED/luci-base/po/oc feeds/${OMR_KERNEL}/luci/modules/luci-base/po/
@@ -870,15 +673,6 @@ echo "Update feeds index"
 cp .config .config.keep
 scripts/feeds clean
 scripts/feeds update -a
-
-#cd -
-#echo "Checking if fullconenat-luci patch is set or not"
-##if ! patch -Rf -N -p1 -s --dry-run < patches/fullconenat-luci.patch; then
-#	echo "apply..."
-#	patch -N -p1 -s < patches/fullconenat-luci.patch
-#fi
-#echo "Done"
-#cd "$OMR_TARGET/${OMR_KERNEL}/source"
 
 if [ "$OMR_ALL_PACKAGES" = "yes" ]; then
 	scripts/feeds install -a -d m -p packages
