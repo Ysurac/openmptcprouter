@@ -43,29 +43,30 @@ find_radio() {
 	uci -q commit wireless
 }
 
+# Vendor advice against chip lockup: cap the interface at 8Mbit, once
+# wifi up has created it
+shape() {
+	local i=0
+	while [ ! -d "/sys/class/net/$1" ] && [ $((i += 1)) -le 10 ]; do sleep 1; done
+	tc qdisc replace dev "$1" root handle 1: htb default 11
+	tc class replace dev "$1" parent 1: classid 1:11 htb rate 8mbit prio 2
+}
+
 start_ap() {
 	echo A > /dev/wmtWifi
-	# Those are recommended by vendor to avoid chip lockup.
-	tc qdisc add dev mtkap0 root handle 1: htb default 11
-	tc class add dev mtkap0 parent 1:1 classid 1:2 htb rate 8Mbit ceil 4Mbit prio 2
-
 	find_radio
 	if [ -n "$apmode" ]; then
 		config_get_bool disabled "$apmode" disabled
-		[ "$disabled" = "1" ] || wifi up "$apmode" 2>/dev/null
+		[ "$disabled" = "1" ] || { wifi up "$apmode" 2>/dev/null; shape mtkap0 & }
 	fi
 }
 
 start_wlan() {
 	echo 1 > /dev/wmtWifi
-	# Those are recommended by vendor to avoid chip lockup.
-	tc qdisc add dev mtkap0 root handle 1: htb default 11
-	tc class add dev mtkap0 parent 1:1 classid 1:2 htb rate 8Mbit ceil 4Mbit prio 2
-
 	find_radio
 	if [ -n "$wlanmode" ]; then
 		config_get_bool disabled "$wlanmode" disabled
-		[ "$disabled" = "1" ] || wifi up "$wlanmode" 2>/dev/null
+		[ "$disabled" = "1" ] || { wifi up "$wlanmode" 2>/dev/null; shape mtkwlan0 & }
 	fi
 }
 
