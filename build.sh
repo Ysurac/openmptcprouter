@@ -486,13 +486,6 @@ echo "Done"
 #fi
 #echo "Done"
 
-echo "Checking if smsc75xx patch is set or not"
-if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/smsc75xx.patch; then
-	echo "apply..."
-	patch -N -p1 -s < ../../../patches/smsc75xx.patch
-fi
-echo "Done"
-
 #echo "Checking if ipt-nat patch is set or not"
 #if ! patch -Rf -N -p1 -s --dry-run < ../../../patches/ipt-nat6.patch; then
 #	echo "apply..."
