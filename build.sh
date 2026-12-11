@@ -108,6 +108,8 @@ if [ "$ONLY_PREPARE" != "yes" ]; then
 			_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "93477593b9afd677777daaabdc4726d150d7d658"
 			_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "3bb823c6154eb44c1ab5bd7c772d1ab3b7ea1a32"
 			_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "925bc56c5c7080616056248c0f90796067e58852"
+			# Not in feeds.conf: kept because the CI image checks it out from this pin
+			_get_repo feeds/${OMR_KERNEL}/routing ${OMR_OPENWRT_GIT}/openwrt/routing "ea8633da9c461a9bdc62a0323439d31180762e03"
 		fi
 	elif [ "$OMR_OPENWRT" = "coolsnowwolfmix" ]; then
 		_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/coolsnowwolf/lede.git "master"
