@@ -50,12 +50,17 @@ define Build/mt7988-bl31-uboot
 	cat $(STAGING_DIR_IMAGE)/mt7988_$1-u-boot.fip >> $@
 endef
 
+# Prepend a GPT with a single "FIT" partition holding the current image.
+# The partition starts at 4 MiB to match the allocation unit size of
+# most SD cards, so that writes to the overlay do not straddle flash
+# pages and erase blocks.
 define Build/simplefit
-	cp $@ $@.tmp 2>/dev/null || true
+	rm -f $@.tmp
 	ptgen -g -o $@.tmp -a 1 -l 1024 \
-	-t 0x2e -N FIT		-p $(CONFIG_TARGET_ROOTFS_PARTSIZE)M@17k
-	cat $@.tmp >> $@
-	rm $@.tmp
+	-t 0x2e -N FIT		-p $(CONFIG_TARGET_ROOTFS_PARTSIZE)M@4M
+	$(call Image/pad-to,$@.tmp,4M)
+	cat $@ >> $@.tmp
+	mv $@.tmp $@
 endef
 
 define Build/mt798x-gpt
@@ -866,9 +871,9 @@ define Device/bananapi_bpi-r4-pro-common
 				$(if $(CONFIG_TARGET_ROOTFS_SQUASHFS),\
 				   pad-to 64M | append-image squashfs-sysupgrade.itb | check-size |\
 				) \
-				  gzip
+				  libdeflate-gzip
   IMAGE_SIZE := $$(shell expr 64 + $$(CONFIG_TARGET_ROOTFS_PARTSIZE))m
-  KERNEL			:= kernel-bin | gzip
+  KERNEL			:= kernel-bin | libdeflate-gzip
   KERNEL_INITRAMFS := kernel-bin | lzma | \
 	fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd | pad-to 64k
   IMAGE/sysupgrade.itb := append-kernel | fit gzip $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb external-with-rootfs | pad-rootfs | append-metadata
@@ -1947,7 +1952,7 @@ TARGET_DEVICES += elecom_wrc-x6000qs
 
 define Device/gatonetworks_gdsp
   DEVICE_VENDOR := GatoNetworks
-  DEVICE_MODEL := gdsp
+  DEVICE_MODEL := GDSP
   DEVICE_DTS := mt7981b-gatonetworks-gdsp
   DEVICE_DTS_OVERLAY := \
   mt7981b-gatonetworks-gdsp-gps \
@@ -1956,7 +1961,7 @@ define Device/gatonetworks_gdsp
   DEVICE_DTS_DIR := ../dts
   DEVICE_DTC_FLAGS := --pad 4096
   IMAGES := sysupgrade.itb
-  IMAGE_SIZE := 32768k
+  IMAGE_SIZE := 31232k
   DEVICE_PACKAGES := e2fsprogs f2fsck mkf2fs fitblk \
     kmod-mt7915e kmod-mt7981-firmware \
     kmod-usb-net-qmi-wwan kmod-usb-serial-option kmod-usb3 \
@@ -1964,8 +1969,8 @@ define Device/gatonetworks_gdsp
   ARTIFACTS := preloader.bin bl31-uboot.fip sdcard.img.gz
   ARTIFACT/preloader.bin := mt7981-bl2 nor-ddr3
   ARTIFACT/bl31-uboot.fip := mt7981-bl31-uboot gatonetworks_gdsp
-  ARTIFACT/sdcard.img.gz := simplefit |\
-  append-image squashfs-sysupgrade.itb | check-size | libdeflate-gzip
+  ARTIFACT/sdcard.img.gz := append-image squashfs-sysupgrade.itb | \
+  check-size | simplefit | libdeflate-gzip
   KERNEL := kernel-bin | libdeflate-gzip
   KERNEL_INITRAMFS := kernel-bin | lzma | \
 	fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd | pad-to 64k
@@ -2012,7 +2017,7 @@ define Device/glinet_gl-be10000-ubootmod
   UBOOTENV_IN_UBI := 1
   IMAGES := sysupgrade.itb
   KERNEL_INITRAMFS_SUFFIX := -recovery.itb
-  KERNEL := kernel-bin | gzip
+  KERNEL := kernel-bin | libdeflate-gzip
   KERNEL_INITRAMFS := kernel-bin | lzma | \
 	fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd | \
 	pad-to 64k
@@ -3520,6 +3525,43 @@ define Device/openwrt_one
 endef
 TARGET_DEVICES += openwrt_one
 
+define Device/oray_pgy-x1pro
+  DEVICE_VENDOR := Oray
+  DEVICE_MODEL := PGY-X1Pro
+  DEVICE_ALT0_VENDOR := OrayBox
+  DEVICE_ALT0_MODEL := X1 Pro
+  DEVICE_ALT1_VENDOR := Beirui
+  DEVICE_ALT1_MODEL := PGY-X1Pro
+  DEVICE_ALT2_VENDOR := Dandelion
+  DEVICE_ALT2_MODEL := X1 Pro
+  DEVICE_ALT3_VENDOR := Pomegranate
+  DEVICE_ALT3_MODEL := X1 Pro
+  DEVICE_ALT4_VENDOR := AweSeed
+  DEVICE_ALT4_MODEL := X1 Pro
+  DEVICE_DTS := mt7981b-oray-pgy-x1pro
+  DEVICE_DTS_DIR := ../dts
+  UBINIZE_OPTS := -E 5
+  BLOCKSIZE := 128k
+  PAGESIZE := 2048
+  KERNEL_IN_UBI := 1
+  UBOOTENV_IN_UBI := 1
+  IMAGES := sysupgrade.itb
+  KERNEL_INITRAMFS_SUFFIX := -recovery.itb
+  KERNEL := kernel-bin | libdeflate-gzip
+  KERNEL_INITRAMFS := kernel-bin | lzma | \
+	fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd | \
+	pad-to 64k
+  IMAGE/sysupgrade.itb := append-kernel | \
+	fit gzip $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb external-static-with-rootfs | \
+	append-metadata
+  DEVICE_PACKAGES := kmod-mt7915e kmod-mt7981-firmware \
+	mt7981-wo-firmware kmod-regulator-userspace-consumer kmod-usb3
+  ARTIFACTS := bl31-uboot.fip preloader.bin
+  ARTIFACT/bl31-uboot.fip := mt7981-bl31-uboot oray_pgy-x1pro
+  ARTIFACT/preloader.bin := mt7981-bl2 spim-nand-ddr3-1866
+endef
+TARGET_DEVICES += oray_pgy-x1pro
+
 define Device/qihoo_360t7-common
   DEVICE_VENDOR := Qihoo
   DEVICE_DTS_DIR := ../dts
@@ -3826,7 +3868,7 @@ define Device/tplink_be450-ubi
   UBOOTENV_IN_UBI := 1
   IMAGES := sysupgrade.itb
   KERNEL_INITRAMFS_SUFFIX := -recovery.itb
-  KERNEL := kernel-bin | gzip
+  KERNEL := kernel-bin | libdeflate-gzip
   KERNEL_INITRAMFS := kernel-bin | lzma | \
 	fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd | \
 	pad-to 64k
@@ -3930,7 +3972,7 @@ define Device/tplink-tl-7dr-common
   UBOOTENV_IN_UBI := 1
   IMAGES := sysupgrade.itb
   KERNEL_INITRAMFS_SUFFIX := -recovery.itb
-  KERNEL := kernel-bin | gzip
+  KERNEL := kernel-bin | libdeflate-gzip
   KERNEL_INITRAMFS := kernel-bin | lzma | \
 	fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd | pad-to 64k
   IMAGE/sysupgrade.itb := append-kernel | \

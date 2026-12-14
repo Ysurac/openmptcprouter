@@ -105,9 +105,9 @@ if [ "$ONLY_PREPARE" != "yes" ]; then
 	if [ "$OMR_OPENWRT" = "default" ]; then
 		if [ "$OMR_KERNEL" = "6.18" ] || [ "$OMR_KERNEL" = "7.3" ] || [ "$OMR_KERNEL" = "7.4" ]; then
 			# Kernels 7.3 and 7.4 use the same OpenWRT as 6.18, generic kernel patches are in 7.3/ and 7.4/
-			_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "93477593b9afd677777daaabdc4726d150d7d658"
-			_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "3bb823c6154eb44c1ab5bd7c772d1ab3b7ea1a32"
-			_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "925bc56c5c7080616056248c0f90796067e58852"
+			_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "bce80a4b28e4d5cbf42b99433bf2d1563764ee4f"
+			_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "2cdd21341ffaff7d5c3f77776962ab0100c2267f"
+			_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "87d7143d757972ffe29e266bb2f84a26cec22b51"
 			# Not in feeds.conf: kept because the CI image checks it out from this pin
 			_get_repo feeds/${OMR_KERNEL}/routing ${OMR_OPENWRT_GIT}/openwrt/routing "ea8633da9c461a9bdc62a0323439d31180762e03"
 		fi
@@ -467,13 +467,6 @@ if [ "$OMR_KERNEL" = "6.18" ]; then
 	rm -rf package/kernel/rtl8812au-ct
 	rm -rf package/kernel/r8101
 	rm -rf package/utils/bcm27xx-utils
-	# Remove not needed patches
-	# Already included in kernel 6.18.67
-	rm -f target/linux/generic/pending-6.18/791-tg3-Fix-DMA-allocations-on-57766-devices.patch
-	rm -f target/linux/ipq806x/patches-6.18/300-net-stmmac-honour-Rx-checksum-errors-in-the-AF_XDP-z.patch
-	rm -f target/linux/ipq806x/patches-6.18/301-net-stmmac-dwmac1000-don-t-discard-frames-with-only-.patch
-	rm -f target/linux/ipq806x/patches-6.18/302-net-stmmac-dwmac1000-stop-hardware-from-dropping-che.patch
-	rm -f target/linux/mediatek/patches-6.18/091-v7.1-drm-gem-dma-Support-dedicated-DMA-device-for-allocat.patch
 	echo 'CONFIG_PACKAGE_apk-openssl=y' >> ".config"
 	if [ ! -d target/linux/`sed -nE 's/CONFIG_TARGET_([a-z0-9]*)=y/\1/p' ".config" | tr -d "\n"`/patches-6.18 ]; then
 		echo "Sorry but kernel 6.18 is not supported on your arch yet"
