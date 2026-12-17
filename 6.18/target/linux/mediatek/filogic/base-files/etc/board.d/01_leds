@@ -462,7 +462,8 @@ xiaomi,redmi-router-ax6000-ubootmod)
 zbtlink,zbt-z8103ax|\
 zbtlink,zbt-z8103ax-c|\
 zbtlink,zbt-z8105ax-c|\
-zbtlink,zbt-z8803be)
+zbtlink,zbt-z8803be|\
+zbtlink,zbt-z8806be)
 	ucidef_set_led_netdev "wan" "wan" "green:wan" "eth1" "link tx rx"
 	;;
 zbtlink,zbt-z8106ax-s|\

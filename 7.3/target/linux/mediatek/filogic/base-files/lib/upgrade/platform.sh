@@ -373,7 +373,8 @@ platform_do_upgrade() {
 		nand_do_upgrade_success
 		;;
 	tplink,fr365-v1|\
-	zbtlink,zbt-z8803be)
+	zbtlink,zbt-z8803be|\
+	zbtlink,zbt-z8806be)
 		CI_UBIPART="ubi"
 		CI_KERNPART="kernel"
 		CI_ROOTPART="rootfs"
