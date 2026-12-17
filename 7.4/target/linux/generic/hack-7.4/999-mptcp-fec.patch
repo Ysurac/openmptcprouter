@@ -252,8 +252,8 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  #include <asm/ioctls.h>
  #include "protocol.h"
  #include "mib.h"
-@@ -423,6 +424,37 @@ static void mptcp_data_queue_ofo(struct mptcp_sock *msk, struct sk_buff *skb)
- 	skb_set_owner_r(skb, sk);
+@@ -429,6 +430,37 @@ static void mptcp_data_queue_ofo(struct mptcp_sock *msk, struct sk_buff *skb)
+ 	sk_mem_reclaim(sk);
  }
  
 +struct mptcp_fec {
@@ -290,7 +290,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  static void mptcp_init_skb(struct sock *ssk, struct sk_buff *skb, int offset,
  			   int copy_len)
  {
-@@ -462,6 +494,7 @@ static bool __mptcp_move_skb(struct sock *sk, struct sk_buff *skb)
+@@ -468,6 +500,7 @@ static bool __mptcp_move_skb(struct sock *sk, struct sk_buff *skb)
  			return false;
  		}
  
@@ -298,7 +298,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  		msk->bytes_received += copy_len;
  		WRITE_ONCE(msk->ack_seq, msk->ack_seq + copy_len);
  		tail = skb_peek_tail(&sk->sk_receive_queue);
-@@ -894,6 +927,8 @@ static bool __mptcp_ofo_queue(struct mptcp_sock *msk)
+@@ -898,6 +931,8 @@ static bool __mptcp_ofo_queue(struct mptcp_sock *msk)
  		}
  
  		end_seq = MPTCP_SKB_CB(skb)->end_seq;
@@ -307,7 +307,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  		tail = skb_peek_tail(&sk->sk_receive_queue);
  		if (!tail || !mptcp_ooo_try_coalesce(msk, tail, skb)) {
  			int delta = msk->ack_seq - MPTCP_SKB_CB(skb)->map_seq;
-@@ -1700,6 +1735,127 @@ void mptcp_check_and_set_pending(struct sock *sk)
+@@ -1707,6 +1742,127 @@ void mptcp_check_and_set_pending(struct sock *sk)
  	}
  }
  
@@ -435,7 +435,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  static int __subflow_push_pending(struct sock *sk, struct sock *ssk,
  				  struct mptcp_sendmsg_info *info)
  {
-@@ -1739,8 +1895,10 @@ static int __subflow_push_pending(struct sock *sk, struct sock *ssk,
+@@ -1746,8 +1902,10 @@ static int __subflow_push_pending(struct sock *sk, struct sock *ssk,
  	err = copied;
  
  out:
@@ -447,7 +447,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  	return err;
  }
  
-@@ -3244,6 +3402,133 @@ static void mptcp_do_fastclose(struct sock *sk)
+@@ -3325,6 +3483,133 @@ static void mptcp_do_fastclose(struct sock *sk)
  	}
  }
  
@@ -581,7 +581,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  static void mptcp_worker(struct work_struct *work)
  {
  	struct mptcp_sock *msk = container_of(work, struct mptcp_sock, work);
-@@ -3284,6 +3569,9 @@ static void mptcp_worker(struct work_struct *work)
+@@ -3371,6 +3656,9 @@ static void mptcp_worker(struct work_struct *work)
  	if (test_and_clear_bit(MPTCP_WORK_RTX, &msk->flags))
  		__mptcp_retrans(sk);
  
@@ -591,7 +591,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  	fail_tout = msk->first ? READ_ONCE(mptcp_subflow_ctx(msk->first)->fail_tout) : 0;
  	if (fail_tout && time_after(jiffies, fail_tout))
  		mptcp_mp_fail_no_response(msk);
-@@ -3705,6 +3993,8 @@ static void mptcp_destroy_common(struct mptcp_sock *msk)
+@@ -3806,6 +4094,8 @@ static void mptcp_destroy_common(struct mptcp_sock *msk)
  
  	__skb_queue_purge(&sk->sk_receive_queue);
  	skb_rbtree_purge(&msk->out_of_order_queue);
@@ -600,7 +600,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  
  	/* move all the rx fwd alloc into the sk_mem_reclaim_final in
  	 * inet_sock_destruct() will dispose it
-@@ -3885,6 +4175,7 @@ struct sock *mptcp_sk_clone_init(const struct sock *sk,
+@@ -3987,6 +4277,7 @@ struct sock *mptcp_sk_clone_init(const struct sock *sk,
  	WRITE_ONCE(msk->fully_established, false);
  	if (mp_opt->suboptions & OPTION_MPTCP_CSUMREQD)
  		WRITE_ONCE(msk->csum_enabled, true);
@@ -635,7 +635,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  
  #define TCPOLEN_MPTCP_MPC_ACK_DATA_CSUM	(TCPOLEN_MPTCP_DSS_CHECKSUM + TCPOLEN_MPTCP_MPC_ACK_DATA)
  
-@@ -112,11 +116,21 @@
+@@ -112,12 +116,22 @@
  /* MPTCP TCPRST flags */
  #define MPTCP_RST_TRANSIENT	BIT(0)
  
@@ -653,11 +653,12 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  #define MPTCP_FALLBACK_DONE	2
  #define MPTCP_WORK_CLOSE_SUBFLOW 3
  #define MPTCP_RTX_ENABLED	4
-+#define MPTCP_WORK_FEC		5
+ #define MPTCP_ORPHAN_COUNTED	5
++#define MPTCP_WORK_FEC		6
  
  /* MPTCP socket release cb flags */
  #define MPTCP_PUSH_PENDING	1
-@@ -165,7 +179,8 @@ struct mptcp_options_received {
+@@ -166,7 +180,8 @@ struct mptcp_options_received {
  		    echo:1,
  		    backup:1,
  		    deny_join_id0:1,
@@ -667,7 +668,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  	);
  	struct mptcp_rm_list rm_list;
  	/* Options below are mutually exclusive, see mptcp_parse_option() */
-@@ -334,6 +349,7 @@ struct mptcp_sock {
+@@ -335,6 +350,7 @@ struct mptcp_sock {
  	bool		rcv_fastclose;
  	bool		use_64bit_ack; /* Set when we received a 64-bit DSN */
  	bool		csum_enabled;
@@ -675,7 +676,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  	bool		allow_infinite_fallback;
  	u8		pending_state; /* A subflow asked to set this sk_state,
  					* protected by the msk data lock
-@@ -353,6 +369,10 @@ struct mptcp_sock {
+@@ -354,6 +370,10 @@ struct mptcp_sock {
  	int		keepalive_intvl;
  	int		maxseg;
  	struct work_struct work;
@@ -768,7 +769,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  	if (!mpext || !mpext->use_map) {
  		if (!subflow->map_valid && !skb->len) {
  			/* the TCP stack deliver 0 len FIN pkt to the receive
-@@ -2105,6 +2130,8 @@ static void subflow_ulp_release(struct sock *ssk)
+@@ -2106,6 +2131,8 @@ static void subflow_ulp_release(struct sock *ssk)
  	if (!ctx)
  		return;
  
