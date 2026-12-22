@@ -467,6 +467,14 @@ if [ "$OMR_KERNEL" = "6.18" ]; then
 	rm -rf package/kernel/rtl8812au-ct
 	rm -rf package/kernel/r8101
 	rm -rf package/utils/bcm27xx-utils
+	# Remove not needed patches
+	# Already included in kernel 6.18.69/6.18.70
+	rm -f target/linux/generic/backport-6.18/736-v7.4-net-ethernet-mtk_eth_soc-reset-dma_addr-for-every-RX.patch
+	rm -f target/linux/generic/backport-6.18/856-02-v7.3-xhci-prevent-endpoint-recovery-after-roothub-disconnect.patch
+	rm -f target/linux/generic/backport-6.18/856-03-v7.3-xhci-avoid-xhc-endpoint-changes-after-disconnect-or-link-error.patch
+	rm -f target/linux/mvebu/patches-6.18/701-phy-mvebu-a3700-comphy-guard-polarity-argument.patch
+	# board_ahci_jmb585 reverted in 6.18.70
+	rm -f target/linux/bcm27xx/patches-6.18/950-0682-Partially-revert-ata-ahci-force-32-bit-DMA-for-JMicr.patch
 	echo 'CONFIG_PACKAGE_apk-openssl=y' >> ".config"
 	if [ ! -d target/linux/`sed -nE 's/CONFIG_TARGET_([a-z0-9]*)=y/\1/p' ".config" | tr -d "\n"`/patches-6.18 ]; then
 		echo "Sorry but kernel 6.18 is not supported on your arch yet"

@@ -21,7 +21,7 @@ Signed-off-by: Phil Elwell <phil@raspberrypi.com>
 
 --- a/drivers/gpio/gpiolib.c
 +++ b/drivers/gpio/gpiolib.c
-@@ -1236,7 +1236,7 @@ int gpiochip_add_data_with_key(struct gpio_chip *gc, void *data,
+@@ -1274,7 +1274,7 @@ int gpiochip_add_data_with_key(struct gpio_chip *gc, void *data,
  		first_dynamic_gpiochip_num = (id >= 0) ? (id + 1) : 0;
  	}
  

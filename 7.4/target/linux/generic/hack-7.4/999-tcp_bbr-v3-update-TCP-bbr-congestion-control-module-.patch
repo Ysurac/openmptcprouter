@@ -339,7 +339,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  	prompt "Default TCP congestion control"
 --- a/net/ipv4/tcp.c
 +++ b/net/ipv4/tcp.c
-@@ -3496,6 +3496,7 @@ int tcp_disconnect(struct sock *sk, int flags)
+@@ -3504,6 +3504,7 @@ int tcp_disconnect(struct sock *sk, int flags)
  	tp->rx_opt.num_sacks = 0;
  	tp->rcv_ooopack = 0;
  	tp->rcv_collapse_credit = 0;
@@ -347,7 +347,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  
  
  	/* Clean up fastopen related fields */
-@@ -4281,6 +4282,8 @@ void tcp_get_info(struct sock *sk, struct tcp_info *info)
+@@ -4289,6 +4290,8 @@ void tcp_get_info(struct sock *sk, struct tcp_info *info)
  		info->tcpi_options |= TCPI_OPT_ECN;
  	if (tp->ecn_flags & TCP_ECN_SEEN)
  		info->tcpi_options |= TCPI_OPT_ECN_SEEN;
@@ -2999,7 +2999,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
 +MODULE_VERSION(__stringify(BBR_VERSION));
 --- a/net/ipv4/tcp_cong.c
 +++ b/net/ipv4/tcp_cong.c
-@@ -238,6 +238,7 @@ void tcp_init_congestion_control(struct sock *sk)
+@@ -241,6 +241,7 @@ void tcp_init_congestion_control(struct sock *sk)
  	struct inet_connection_sock *icsk = inet_csk(sk);
  
  	tcp_sk(sk)->prior_ssthresh = 0;
@@ -3027,7 +3027,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  			tcp_ca_event(sk, CA_EVENT_ECN_NO_CE);
  		if (!tcp_ecn_mode_rfc3168(tp))
  			break;
-@@ -1360,7 +1360,12 @@ static void tcp_verify_retransmit_hint(struct tcp_sock *tp, struct sk_buff *skb)
+@@ -1363,7 +1363,12 @@ static void tcp_verify_retransmit_hint(struct tcp_sock *tp, struct sk_buff *skb)
   */
  static void tcp_notify_skb_loss_event(struct tcp_sock *tp, const struct sk_buff *skb)
  {
@@ -3040,7 +3040,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  }
  
  void tcp_mark_skb_lost(struct sock *sk, struct sk_buff *skb)
-@@ -1788,6 +1793,7 @@ static void tcp_rate_gen(struct sock *sk, u32 delivered, u32 lost,
+@@ -1791,6 +1796,7 @@ static void tcp_rate_gen(struct sock *sk, u32 delivered, u32 lost,
  		return;
  	}
  	rs->delivered   = tp->delivered - rs->prior_delivered;
@@ -3048,7 +3048,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  
  	rs->delivered_ce = tp->delivered_ce - rs->prior_delivered_ce;
  	/* delivered_ce occupies less than 32 bits in the skb control block */
-@@ -1799,7 +1805,7 @@ static void tcp_rate_gen(struct sock *sk, u32 delivered, u32 lost,
+@@ -1802,7 +1808,7 @@ static void tcp_rate_gen(struct sock *sk, u32 delivered, u32 lost,
  	 * longer phase.
  	 */
  	snd_us = rs->interval_us;				/* send phase */
@@ -3057,7 +3057,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  				    rs->prior_mstamp); /* ack phase */
  	rs->interval_us = max(snd_us, ack_us);
  
-@@ -1856,19 +1862,21 @@ static void tcp_rate_skb_delivered(struct sock *sk, struct sk_buff *skb,
+@@ -1859,19 +1865,21 @@ static void tcp_rate_skb_delivered(struct sock *sk, struct sk_buff *skb,
  	if (!rs->prior_delivered ||
  	    tcp_skb_sent_after(tx_tstamp, tp->first_tx_mstamp,
  			       scb->end_seq, rs->last_end_seq)) {
@@ -3082,7 +3082,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  	}
  	/* Mark off the skb delivered once it's sacked to avoid being
  	 * used again when it's cumulatively acked. For acked packets
-@@ -1911,6 +1919,17 @@ static bool tcp_shifted_skb(struct sock *sk, struct sk_buff *prev,
+@@ -1914,6 +1922,17 @@ static bool tcp_shifted_skb(struct sock *sk, struct sk_buff *prev,
  	WARN_ON_ONCE(tcp_skb_pcount(skb) < pcount);
  	tcp_skb_pcount_add(skb, -pcount);
  
@@ -3100,7 +3100,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  	/* When we're adding to gso_segs == 1, gso_size will be zero,
  	 * in theory this shouldn't be necessary but as long as DSACK
  	 * code can come after this skb later on it's better to keep
-@@ -4176,7 +4195,8 @@ static int tcp_replace_ts_recent(struct tcp_sock *tp, u32 seq)
+@@ -4179,7 +4198,8 @@ static int tcp_replace_ts_recent(struct tcp_sock *tp, u32 seq)
  /* This routine deals with acks during a TLP episode and ends an episode by
   * resetting tlp_high_seq. Ref: TLP algorithm in RFC8985
   */
@@ -3110,7 +3110,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  {
  	struct tcp_sock *tp = tcp_sk(sk);
  
-@@ -4193,6 +4213,7 @@ static void tcp_process_tlp_ack(struct sock *sk, u32 ack, int flag)
+@@ -4196,6 +4216,7 @@ static void tcp_process_tlp_ack(struct sock *sk, u32 ack, int flag)
  		/* ACK advances: there was a loss, so reduce cwnd. Reset
  		 * tlp_high_seq in tcp_init_cwnd_reduction()
  		 */
@@ -3118,7 +3118,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  		tcp_init_cwnd_reduction(sk);
  		tcp_set_ca_state(sk, TCP_CA_CWR);
  		tcp_end_cwnd_reduction(sk);
-@@ -4203,6 +4224,11 @@ static void tcp_process_tlp_ack(struct sock *sk, u32 ack, int flag)
+@@ -4206,6 +4227,11 @@ static void tcp_process_tlp_ack(struct sock *sk, u32 ack, int flag)
  			     FLAG_NOT_DUP | FLAG_DATA_SACKED))) {
  		/* Pure dupack: original and TLP probe arrived; no loss */
  		tp->tlp_high_seq = 0;
@@ -3130,7 +3130,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  	}
  }
  
-@@ -4382,6 +4408,7 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
+@@ -4385,6 +4411,7 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
  
  	prior_fack = tcp_is_sack(tp) ? tcp_highest_sack_seq(tp) : tp->snd_una;
  	rs.prior_in_flight = tcp_packets_in_flight(tp);
@@ -3138,7 +3138,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  
  	/* ts_recent update must be made after we are sure that the packet
  	 * is in window.
-@@ -4453,7 +4480,7 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
+@@ -4456,7 +4483,7 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
  	tcp_in_ack_event(sk, flag);
  
  	if (unlikely(tp->tlp_high_seq))
@@ -3147,7 +3147,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  
  	if (tcp_ack_is_dubious(sk, flag)) {
  		if (!(flag & (FLAG_SND_UNA_ADVANCED |
-@@ -4478,6 +4505,7 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
+@@ -4481,6 +4508,7 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
  
  	lost = tp->lost - lost;			/* freshly marked lost */
  	rs.is_ack_delayed = !!(flag & FLAG_ACK_MAYBE_DELAYED);
@@ -3155,7 +3155,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  	tcp_rate_gen(sk, delivered, lost, is_sack_reneg, sack_state.rate);
  	tcp_cong_control(sk, ack, delivered, flag, sack_state.rate);
  	tcp_xmit_recovery(sk, rexmit);
-@@ -4503,7 +4531,7 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
+@@ -4506,7 +4534,7 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
  	tcp_ack_probe(sk);
  
  	if (unlikely(tp->tlp_high_seq))
@@ -3164,7 +3164,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  	return 1;
  
  old_ack:
-@@ -6227,13 +6255,14 @@ static void __tcp_ack_snd_check(struct sock *sk, int ofo_possible)
+@@ -6230,13 +6258,14 @@ static void __tcp_ack_snd_check(struct sock *sk, int ofo_possible)
  
  	    /* More than one full frame received... */
  	if (((tp->rcv_nxt - tp->rcv_wup) > inet_csk(sk)->icsk_ack.rcv_mss &&
@@ -3183,9 +3183,9 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  	    /* Protocol state mandates a one-time immediate ACK */
 --- a/net/ipv4/tcp_minisocks.c
 +++ b/net/ipv4/tcp_minisocks.c
-@@ -500,6 +500,8 @@ void tcp_ca_openreq_child(struct sock *sk, const struct dst_entry *dst)
- 	u32 ca_key = dst_metric(dst, RTAX_CC_ALGO);
- 	bool ca_got_dst = false;
+@@ -502,6 +502,8 @@ void tcp_ca_openreq_child(struct sock *sk, const struct dst_entry *dst)
+ 
+ 	icsk->icsk_ca_initialized = 0;
  
 +	tcp_set_ecn_low_from_dst(sk, dst);
 +
@@ -3279,7 +3279,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  	}
  
  	/* Link BUFF into the send queue. */
-@@ -3064,6 +3109,7 @@ static bool tcp_write_xmit(struct sock *sk, unsigned int mss_now, int nonagle,
+@@ -3069,6 +3114,7 @@ static bool tcp_write_xmit(struct sock *sk, unsigned int mss_now, int nonagle,
  			skb_set_delivery_time(skb, tp->tcp_wstamp_ns, SKB_CLOCK_MONOTONIC);
  			list_move_tail(&skb->tcp_tsorted_anchor, &tp->tsorted_sent_queue);
  			tcp_init_tso_segs(skb, mss_now);
@@ -3287,7 +3287,7 @@ Signed-off-by: Alexandre Frade <kernel@xanmod.org>
  			goto repair; /* Skip network transmission */
  		}
  
-@@ -3276,6 +3322,7 @@ void tcp_send_loss_probe(struct sock *sk)
+@@ -3281,6 +3327,7 @@ void tcp_send_loss_probe(struct sock *sk)
  	if (WARN_ON(!skb || !tcp_skb_pcount(skb)))
  		goto rearm_timer;
  
