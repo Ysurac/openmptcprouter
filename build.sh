@@ -57,6 +57,16 @@ OMR_OPENWRT_GIT=${OMR_OPENWRT_GIT:-https://github.com}
 OMR_FORCE_DSA=${OMR_FORCE_DSA:-0}
 
 OMR_LIBC=${OMR_LIBC:-musl}
+# usign key of the firmware images: keep the same one for every build, routers
+# only accept upgrades signed by the key their running image carries. build.sh
+# puts key-build.pub in the image, sign.sh signs the images after the build so
+# the private key never enters the buildroot. Create it once with a built
+# tree's staging_dir/host/bin/usign:
+#   usign -G -s key-build -p key-build.pub -c "OpenMPTCProuter build key"
+OMR_BUILD_KEY=${OMR_BUILD_KEY:-key-build}
+# yes: sysupgrade refuses unsigned images too (sysupgrade -F still overrides).
+# Without it a corrupted or tampered image, which reads as unsigned, is flashed.
+OMR_REQUIRE_SIGNATURE=${OMR_REQUIRE_SIGNATURE:-no}
 
 if [ ! -f "$OMR_TARGET_CONFIG" ]; then
 	echo "Target $OMR_TARGET not found !"
@@ -296,6 +306,21 @@ else
 fi
 if [ "$OMR_TARGET" != "x86_64" ] && [ "$OMR_TARGET" != "x86" ]; then
 	echo "CONFIG_PACKAGE_kmod-r8168=m" >> "$OMR_TARGET/${OMR_KERNEL}/source/.config"
+fi
+
+# The image trusts the public key, named by its fingerprint as fwtool.sh looks
+# it up, and gets ucert to check the signature sign.sh adds after the build
+if [ -s "$OMR_BUILD_KEY.pub" ]; then
+	_fingerprint=$(sed -n 2p "$OMR_BUILD_KEY.pub" | base64 -d | od -An -tx1 -j2 -N8 | tr -d ' \n')
+	mkdir -p "$OMR_TARGET/${OMR_KERNEL}/source/files/etc/opkg/keys"
+	cp "$OMR_BUILD_KEY.pub" "$OMR_TARGET/${OMR_KERNEL}/source/files/etc/opkg/keys/$_fingerprint"
+	echo "CONFIG_PACKAGE_ucert=y" >> "$OMR_TARGET/${OMR_KERNEL}/source/.config"
+	if [ "$OMR_REQUIRE_SIGNATURE" = "yes" ]; then
+		mkdir -p "$OMR_TARGET/${OMR_KERNEL}/source/files/lib/upgrade"
+		echo "REQUIRE_IMAGE_SIGNATURE=1" > "$OMR_TARGET/${OMR_KERNEL}/source/files/lib/upgrade/omr-signature.sh"
+	fi
+else
+	echo "WARNING: no $OMR_BUILD_KEY.pub, images will not check firmware signatures"
 fi
 
 if [ "$OMR_TARGET" = "bpi-r1" -a "$OMR_OPENWRT" = "master" ]; then
@@ -701,4 +726,6 @@ fi
 echo "Building $OMR_DIST for the target $OMR_TARGET with kernel ${OMR_KERNEL}"
 make defconfig
 make IGNORE_ERRORS=m "$@"
+# Out of make, so no package build can read the private key
+(cd ../../.. && [ ! -s "$OMR_BUILD_KEY" ] || sh sign.sh "$OMR_BUILD_KEY" "$OMR_TARGET/$OMR_KERNEL")
 echo "Done"
