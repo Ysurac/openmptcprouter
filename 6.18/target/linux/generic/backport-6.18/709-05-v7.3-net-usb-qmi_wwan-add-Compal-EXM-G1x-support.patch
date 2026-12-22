@@ -1,0 +1,24 @@
+From 08710f033e3e35704e45adf8a95b5043ece34899 Mon Sep 17 00:00:00 2001
+From: Ian Lin <jisayme@gmail.com>
+Date: Mon, 31 Aug 2026 16:41:24 +0800
+Subject: [PATCH] net: usb: qmi_wwan: add Compal EXM-G1x support
+
+The Compal EXM-G1x is a Qualcomm SDX12-based LTE modem. Add support for
+its QMI WWAN interface 8 using the DTR quirk.
+
+Tested on a Compal EXM-G1x modem.
+
+Signed-off-by: Ian Lin <jisayme@gmail.com>
+Link: https://patch.msgid.link/20260831084124.65074-1-jisayme@gmail.com
+Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+---
+--- a/drivers/net/usb/qmi_wwan.c
++++ b/drivers/net/usb/qmi_wwan.c
+@@ -1448,6 +1448,7 @@ static const struct usb_device_id products[] = {
+ 	{QMI_QUIRK_SET_DTR(0x2c7c, 0x0316, 3)},	/* Quectel RG255C */
+ 	{QMI_QUIRK_SET_DTR(0x2cb7, 0x0104, 4)},	/* Fibocom NL678 series */
+ 	{QMI_QUIRK_SET_DTR(0x2cb7, 0x0112, 0)},	/* Fibocom FG132 */
++	{QMI_QUIRK_SET_DTR(0x04b7, 0x8217, 8)},	/* Compal EXM-G1x */
+ 	{QMI_FIXED_INTF(0x0489, 0xe0b4, 0)},	/* Foxconn T77W968 LTE */
+ 	{QMI_FIXED_INTF(0x0489, 0xe0b5, 0)},	/* Foxconn T77W968 LTE with eSIM support*/
+ 	{QMI_FIXED_INTF(0x2692, 0x9025, 4)},    /* Cellient MPL200 (rebranded Qualcomm 05c6:9025) */

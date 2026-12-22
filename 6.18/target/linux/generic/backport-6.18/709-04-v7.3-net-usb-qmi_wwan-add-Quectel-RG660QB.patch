@@ -1,0 +1,30 @@
+From 4ff75f130d1b84f65a6f35a8a0cbca52130127ef Mon Sep 17 00:00:00 2001
+From: Sebastian Sjoholm <sebastian.sjoholm@gmail.com>
+Date: Thu, 3 Sep 2026 20:00:44 +0200
+Subject: [PATCH] net: usb: qmi_wwan: add Quectel RG660QB
+
+Add support for the Quectel RG660QB 5G module (USB ID 2c7c:013d).
+Its QMI interface (interface 4) uses class/subclass/protocol ff/ff/ff
+like the other recent Quectel modules, so match it the same way.
+
+The remaining interfaces are handled by the option driver.
+
+Tested with an early sample of the module on a Quectel 5G EVB connected
+over USB 3 to a Raspberry Pi 5: qmicli talks to the module via
+/dev/cdc-wdm0.
+
+Signed-off-by: Sebastian Sjoholm <sebastian.sjoholm@gmail.com>
+Link: https://patch.msgid.link/20260903180044.6179-1-sebastian.sjoholm@gmail.com
+Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+[ moved below EM060K: hack 780 (MeigLink) uses the original spot as context ]
+---
+--- a/drivers/net/usb/qmi_wwan.c
++++ b/drivers/net/usb/qmi_wwan.c
+@@ -1086,6 +1086,7 @@ static const struct usb_device_id products[] = {
+ 	{QMI_MATCH_FF_FF_FF(0x2c7c, 0x0125)},	/* Quectel EC25, EC20 R2.0  Mini PCIe */
+ 	{QMI_MATCH_FF_FF_FF(0x2c7c, 0x0306)},	/* Quectel EP06/EG06/EM06 */
+ 	{QMI_MATCH_FF_FF_FF(0x2c7c, 0x030b)},	/* Quectel EM060K/EG120K-EA */
++	{QMI_MATCH_FF_FF_FF(0x2c7c, 0x013d)},	/* Quectel RG660QB */
+ 	{QMI_MATCH_FF_FF_FF(0x2c7c, 0x0512)},	/* Quectel EG12/EM12 */
+ 	{QMI_MATCH_FF_FF_FF(0x2c7c, 0x0620)},	/* Quectel EM160R-GL */
+ 	{QMI_MATCH_FF_FF_FF(0x2c7c, 0x0800)},	/* Quectel RM500Q-GL */

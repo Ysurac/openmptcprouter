@@ -1,0 +1,106 @@
+From b025461303d87923abfaae6cc07ba8a83ddfd844 Mon Sep 17 00:00:00 2001
+From: Jakub Kicinski <kuba@kernel.org>
+Date: Tue, 7 Apr 2026 17:14:38 -0700
+Subject: [PATCH] tcp: update window_clamp when SO_RCVBUF is set
+
+Commit under Fixes moved recomputing the window clamp to
+tcp_measure_rcv_mss() (when scaling_ratio changes).
+I suspect it missed the fact that we don't recompute the clamp
+when rcvbuf is set. Until scaling_ratio changes we are
+stuck with the old window clamp which may be based on
+the small initial buffer. scaling_ratio may never change.
+
+Inspired by Eric's recent commit d1361840f8c5 ("tcp: fix
+SO_RCVLOWAT and RCVBUF autotuning") plumb the user action
+thru to TCP and have it update the clamp.
+
+A smaller fix would be to just have tcp_rcvbuf_grow()
+adjust the clamp even if SOCK_RCVBUF_LOCK is set.
+But IIUC this is what we were trying to get away from
+in the first place.
+
+Fixes: a2cbb1603943 ("tcp: Update window clamping condition")
+Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+Reviewed-by: Eric Dumazet <edumaze@google.com>
+Link: https://patch.msgid.link/20260408001438.129165-1-kuba@kernel.org
+Signed-off-by: Paolo Abeni <pabeni@redhat.com>
+---
+--- a/include/linux/net.h
++++ b/include/linux/net.h
+@@ -224,6 +224,7 @@ struct proto_ops {
+ 	int		(*sendmsg_locked)(struct sock *sk, struct msghdr *msg,
+ 					  size_t size);
+ 	int		(*set_rcvlowat)(struct sock *sk, int val);
++	void		(*set_rcvbuf)(struct sock *sk, int val);
+ };
+ 
+ #define DECLARE_SOCKADDR(type, dst, src)	\
+--- a/include/net/tcp.h
++++ b/include/net/tcp.h
+@@ -494,6 +494,7 @@ void tcp_syn_ack_timeout(const struct request_sock *req);
+ int tcp_recvmsg(struct sock *sk, struct msghdr *msg, size_t len,
+ 		int flags);
+ int tcp_set_rcvlowat(struct sock *sk, int val);
++void tcp_set_rcvbuf(struct sock *sk, int val);
+ int tcp_set_window_clamp(struct sock *sk, int val);
+ void tcp_update_recv_tstamps(struct sk_buff *skb,
+ 			     struct scm_timestamping_internal *tss);
+--- a/net/core/sock.c
++++ b/net/core/sock.c
+@@ -966,6 +966,8 @@ EXPORT_SYMBOL(sock_set_keepalive);
+ 
+ static void __sock_set_rcvbuf(struct sock *sk, int val)
+ {
++	struct socket *sock = sk->sk_socket;
++
+ 	/* Ensure val * 2 fits into an int, to prevent max_t() from treating it
+ 	 * as a negative value.
+ 	 */
+@@ -983,6 +985,13 @@ static void __sock_set_rcvbuf(struct sock *sk, int val)
+ 	 * we actually used in getsockopt is the most desirable behavior.
+ 	 */
+ 	WRITE_ONCE(sk->sk_rcvbuf, max_t(int, val * 2, SOCK_MIN_RCVBUF));
++
++	if (sock) {
++		const struct proto_ops *ops = READ_ONCE(sock->ops);
++
++		if (ops->set_rcvbuf)
++			ops->set_rcvbuf(sk, sk->sk_rcvbuf);
++	}
+ }
+ 
+ void sock_set_rcvbuf(struct sock *sk, int val)
+--- a/net/ipv4/af_inet.c
++++ b/net/ipv4/af_inet.c
+@@ -1077,6 +1077,7 @@ const struct proto_ops inet_stream_ops = {
+ 	.compat_ioctl	   = inet_compat_ioctl,
+ #endif
+ 	.set_rcvlowat	   = tcp_set_rcvlowat,
++	.set_rcvbuf	   = tcp_set_rcvbuf,
+ };
+ EXPORT_SYMBOL(inet_stream_ops);
+ 
+--- a/net/ipv4/tcp.c
++++ b/net/ipv4/tcp.c
+@@ -1846,6 +1846,11 @@ void tcp_update_recv_tstamps(struct sk_buff *skb,
+ 		tss->ts[2] = (struct timespec64) {0};
+ }
+ 
++void tcp_set_rcvbuf(struct sock *sk, int val)
++{
++	tcp_set_window_clamp(sk, tcp_win_from_space(sk, val));
++}
++
+ #ifdef CONFIG_MMU
+ static const struct vm_operations_struct tcp_vm_ops = {
+ };
+--- a/net/ipv6/af_inet6.c
++++ b/net/ipv6/af_inet6.c
+@@ -705,6 +705,7 @@ const struct proto_ops inet6_stream_ops = {
+ 	.compat_ioctl	   = inet6_compat_ioctl,
+ #endif
+ 	.set_rcvlowat	   = tcp_set_rcvlowat,
++	.set_rcvbuf	   = tcp_set_rcvbuf,
+ };
+ EXPORT_SYMBOL_GPL(inet6_stream_ops);
+ 
