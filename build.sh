@@ -312,6 +312,7 @@ fi
 # it up, and gets ucert to check the signature sign.sh adds after the build
 if [ -s "$OMR_BUILD_KEY.pub" ]; then
 	_fingerprint=$(sed -n 2p "$OMR_BUILD_KEY.pub" | base64 -d | od -An -tx1 -j2 -N8 | tr -d ' \n')
+	[ ${#_fingerprint} -eq 16 ] || { echo "$OMR_BUILD_KEY.pub is not a usign public key (comment line, then base64 line)" >&2; exit 1; }
 	mkdir -p "$OMR_TARGET/${OMR_KERNEL}/source/files/etc/opkg/keys"
 	cp "$OMR_BUILD_KEY.pub" "$OMR_TARGET/${OMR_KERNEL}/source/files/etc/opkg/keys/$_fingerprint"
 	echo "CONFIG_PACKAGE_ucert=y" >> "$OMR_TARGET/${OMR_KERNEL}/source/.config"
