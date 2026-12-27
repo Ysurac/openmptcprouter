@@ -115,9 +115,9 @@ if [ "$ONLY_PREPARE" != "yes" ]; then
 	if [ "$OMR_OPENWRT" = "default" ]; then
 		if [ "$OMR_KERNEL" = "6.18" ] || [ "$OMR_KERNEL" = "7.3" ] || [ "$OMR_KERNEL" = "7.4" ]; then
 			# Kernels 7.3 and 7.4 use the same OpenWRT as 6.18, generic kernel patches are in 7.3/ and 7.4/
-			_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "bce80a4b28e4d5cbf42b99433bf2d1563764ee4f"
-			_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "2cdd21341ffaff7d5c3f77776962ab0100c2267f"
-			_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "87d7143d757972ffe29e266bb2f84a26cec22b51"
+			_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "7e735c4836928315b15f0d1fa0899668a65590bd"
+			_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "58993fc3a796671f27fbce25de5d7eb4e8c0a94d"
+			_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "28ad5ea43adf49915dfa33cd6c1722421c9addfc"
 			# Not in feeds.conf: kept because the CI image checks it out from this pin
 			_get_repo feeds/${OMR_KERNEL}/routing ${OMR_OPENWRT_GIT}/openwrt/routing "ea8633da9c461a9bdc62a0323439d31180762e03"
 		fi
@@ -499,8 +499,9 @@ if [ "$OMR_KERNEL" = "6.18" ]; then
 	rm -f target/linux/generic/backport-6.18/856-02-v7.3-xhci-prevent-endpoint-recovery-after-roothub-disconnect.patch
 	rm -f target/linux/generic/backport-6.18/856-03-v7.3-xhci-avoid-xhc-endpoint-changes-after-disconnect-or-link-error.patch
 	rm -f target/linux/mvebu/patches-6.18/701-phy-mvebu-a3700-comphy-guard-polarity-argument.patch
+	rm -f target/linux/rockchip/patches-6.18/043-v7.4-pmdomain-rockchip-switch-off-the-subdomains-of-a-reg.patch
 	# board_ahci_jmb585 reverted in 6.18.70
-	rm -f target/linux/bcm27xx/patches-6.18/950-0682-Partially-revert-ata-ahci-force-32-bit-DMA-for-JMicr.patch
+	rm -f target/linux/bcm27xx/patches-6.18/950-0663-Partially-revert-ata-ahci-force-32-bit-DMA-for-JMicr.patch
 	echo 'CONFIG_PACKAGE_apk-openssl=y' >> ".config"
 	if [ ! -d target/linux/`sed -nE 's/CONFIG_TARGET_([a-z0-9]*)=y/\1/p' ".config" | tr -d "\n"`/patches-6.18 ]; then
 		echo "Sorry but kernel 6.18 is not supported on your arch yet"
