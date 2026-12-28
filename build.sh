@@ -502,6 +502,12 @@ if [ "$OMR_KERNEL" = "6.18" ]; then
 	rm -f target/linux/generic/backport-6.18/856-03-v7.3-xhci-avoid-xhc-endpoint-changes-after-disconnect-or-link-error.patch
 	rm -f target/linux/mvebu/patches-6.18/701-phy-mvebu-a3700-comphy-guard-polarity-argument.patch
 	rm -f target/linux/rockchip/patches-6.18/043-v7.4-pmdomain-rockchip-switch-off-the-subdomains-of-a-reg.patch
+	# Already included in kernel 6.18.71
+	rm -f target/linux/generic/backport-6.18/112-01-v7.4-watchdog-booke_wdt-do-not-reset-4xx-boards-when-stoppi.patch
+	rm -f target/linux/generic/backport-6.18/112-02-v7.4-watchdog-booke_wdt-wait-for-the-other-CPUs-to-update-t.patch
+	rm -f target/linux/generic/backport-6.18/113-02-v7.3-watchdog-orion_wdt-Propagate-errors-from-optional-IR.patch
+	rm -f target/linux/generic/backport-6.18/113-04-v7.4-watchdog-orion-clear-pending-timer-events-when-stopp.patch
+	rm -f target/linux/generic/backport-6.18/113-06-v7.4-watchdog-orion-apply-a-new-pretimeout-immediately.patch
 	# board_ahci_jmb585 reverted in 6.18.70
 	rm -f target/linux/bcm27xx/patches-6.18/950-0663-Partially-revert-ata-ahci-force-32-bit-DMA-for-JMicr.patch
 	echo 'CONFIG_PACKAGE_apk-openssl=y' >> ".config"

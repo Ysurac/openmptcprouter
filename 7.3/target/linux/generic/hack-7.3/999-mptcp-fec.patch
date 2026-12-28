@@ -635,7 +635,7 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  
  #define TCPOLEN_MPTCP_MPC_ACK_DATA_CSUM	(TCPOLEN_MPTCP_DSS_CHECKSUM + TCPOLEN_MPTCP_MPC_ACK_DATA)
  
-@@ -112,12 +116,22 @@
+@@ -112,13 +116,23 @@
  /* MPTCP TCPRST flags */
  #define MPTCP_RST_TRANSIENT	BIT(0)
  
@@ -654,7 +654,8 @@ Signed-off-by: Ycarus (Yannick Chabanois) <ycarus@zugaina.org>
  #define MPTCP_WORK_CLOSE_SUBFLOW 3
  #define MPTCP_RTX_ENABLED	4
  #define MPTCP_ORPHAN_COUNTED	5
-+#define MPTCP_WORK_FEC		6
+ #define MPTCP_JOINED		6
++#define MPTCP_WORK_FEC		7
  
  /* MPTCP socket release cb flags */
  #define MPTCP_PUSH_PENDING	1

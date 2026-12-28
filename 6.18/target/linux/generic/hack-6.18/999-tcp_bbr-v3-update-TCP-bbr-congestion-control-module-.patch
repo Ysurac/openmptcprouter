@@ -3181,9 +3181,9 @@ index 20b8c6e21fef..e334b7a7aac2 100644
  	    /* Protocol state mandates a one-time immediate ACK */
 --- a/net/ipv4/tcp_minisocks.c
 +++ b/net/ipv4/tcp_minisocks.c
-@@ -505,6 +505,8 @@ void tcp_ca_openreq_child(struct sock *sk, const struct dst_entry *dst)
- 	u32 ca_key = dst_metric(dst, RTAX_CC_ALGO);
- 	bool ca_got_dst = false;
+@@ -507,6 +507,8 @@ void tcp_ca_openreq_child(struct sock *sk, const struct dst_entry *dst)
+ 
+ 	icsk->icsk_ca_initialized = 0;
  
 +	tcp_set_ecn_low_from_dst(sk, dst);
 +

@@ -57,7 +57,7 @@ index 812218b..152337f 100644
 +++ b/net/mptcp/mib.h
 @@ -88,6 +88,7 @@ enum linux_mptcp_mib_field {
  	MPTCP_MIB_SIMULTCONNFALLBACK,	/* Simultaneous connect */
- 	MPTCP_MIB_FALLBACKFAILED,	/* Can't fallback due to msk status */
+ 	MPTCP_MIB_FALLBACKFAILED,	/* Can't fallback: msk/subflow status */
  	MPTCP_MIB_WINPROBE,		/* MPTCP-level zero window probe */
 +	MPTCP_MIB_RCVPRUNED,		/* Dropped due to memory constraints */
  	__MPTCP_MIB_MAX
