@@ -173,6 +173,8 @@ rm -rf "${OMR_TARGET}/${OMR_KERNEL}/source/package/boot/uboot-mvebu"
 	rm -f "$OMR_TARGET/${OMR_KERNEL}/source/package/boot/uboot-sunxi/patches/001-scripts-dtc-drop-yaml-in-DT-validation.patch"
 	# Old OMR overlay, now included in OpenWrt subsys/120-cfg80211_allow_perm_addr_change.patch
 	rm -f "$OMR_TARGET/${OMR_KERNEL}/source/package/kernel/mac80211/patches/build/500-fix-build-on-7.3.patch"
+	# Old OMR overlay, turned off apk signature checks in login shells
+	rm -f "$OMR_TARGET/${OMR_KERNEL}/source/package/base-files/files/etc/profile.d/apk-keyless.sh"
 	echo "cp -rf ${OMR_KERNEL}/* $OMR_TARGET/${OMR_KERNEL}/source"
 	cp -rf ${OMR_KERNEL}/* "$OMR_TARGET/${OMR_KERNEL}/source"
 if [ -n "$CUSTOM_FEED" ] && [ -d ${CUSTOM_FEED}/source/${OMR_TARGET}/${OMR_KERNEL} ]; then
