@@ -1,6 +1,5 @@
-Build fixes for Linux 7.4: struct netdev_hw_addr_list count became
-_count behind netdev_hw_addr_list_count(), and mac_pton() moved to
-linux/hex.h.
+Build fix for Linux 7.4: struct netdev_hw_addr_list count became
+_count behind netdev_hw_addr_list_count().
 
 --- a/net/mac80211/driver-ops.h
 +++ b/net/mac80211/driver-ops.h
@@ -13,13 +12,3 @@ linux/hex.h.
  
  	if (local->ops->prepare_multicast)
  		ret = local->ops->prepare_multicast(&local->hw, mc_list);
---- a/net/wireless/sysfs.c
-+++ b/net/wireless/sysfs.c
-@@ -9,6 +9,7 @@
-  */
- 
- #include <linux/device.h>
-+#include <linux/hex.h>
- #include <linux/module.h>
- #include <linux/netdevice.h>
- #include <linux/nl80211.h>

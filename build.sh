@@ -115,11 +115,11 @@ if [ "$ONLY_PREPARE" != "yes" ]; then
 	if [ "$OMR_OPENWRT" = "default" ]; then
 		if [ "$OMR_KERNEL" = "6.18" ] || [ "$OMR_KERNEL" = "7.3" ] || [ "$OMR_KERNEL" = "7.4" ]; then
 			# Kernels 7.3 and 7.4 use the same OpenWRT as 6.18, generic kernel patches are in 7.3/ and 7.4/
-			_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "bce80a4b28e4d5cbf42b99433bf2d1563764ee4f"
-			_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "2cdd21341ffaff7d5c3f77776962ab0100c2267f"
-			_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "87d7143d757972ffe29e266bb2f84a26cec22b51"
+			_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/openwrt/openwrt "d42f826bd1ce7fe40fb350dc3fd5610ac3031da6"
+			_get_repo feeds/${OMR_KERNEL}/packages ${OMR_OPENWRT_GIT}/openwrt/packages "7a1dc99a2ab61bd29b9f9e9a9204f923d619d23e"
+			_get_repo feeds/${OMR_KERNEL}/luci ${OMR_OPENWRT_GIT}/openwrt/luci "a8a8666e904e112cb9300e825948ad9010a4c04b"
 			# Not in feeds.conf: kept because the CI image checks it out from this pin
-			_get_repo feeds/${OMR_KERNEL}/routing ${OMR_OPENWRT_GIT}/openwrt/routing "ea8633da9c461a9bdc62a0323439d31180762e03"
+			_get_repo feeds/${OMR_KERNEL}/routing ${OMR_OPENWRT_GIT}/openwrt/routing "519acc39b13a55272937b13dee6c837c9dba1a8d"
 		fi
 	elif [ "$OMR_OPENWRT" = "coolsnowwolfmix" ]; then
 		_get_repo "$OMR_TARGET/${OMR_KERNEL}/source" ${OMR_OPENWRT_GIT}/coolsnowwolf/lede.git "master"
@@ -171,6 +171,8 @@ rm -rf "${OMR_TARGET}/${OMR_KERNEL}/source/package/boot/uboot-mvebu"
 	rm -f "$OMR_TARGET/${OMR_KERNEL}/source/package/libs/mbedtls/patches/103-fix-i386-build-error-against-GCC-15.3.patch"
 	# Old OMR backport, included in u-boot 2026.10
 	rm -f "$OMR_TARGET/${OMR_KERNEL}/source/package/boot/uboot-sunxi/patches/001-scripts-dtc-drop-yaml-in-DT-validation.patch"
+	# Old OMR overlay, now included in OpenWrt subsys/120-cfg80211_allow_perm_addr_change.patch
+	rm -f "$OMR_TARGET/${OMR_KERNEL}/source/package/kernel/mac80211/patches/build/500-fix-build-on-7.3.patch"
 	echo "cp -rf ${OMR_KERNEL}/* $OMR_TARGET/${OMR_KERNEL}/source"
 	cp -rf ${OMR_KERNEL}/* "$OMR_TARGET/${OMR_KERNEL}/source"
 if [ -n "$CUSTOM_FEED" ] && [ -d ${CUSTOM_FEED}/source/${OMR_TARGET}/${OMR_KERNEL} ]; then
@@ -499,8 +501,9 @@ if [ "$OMR_KERNEL" = "6.18" ]; then
 	rm -f target/linux/generic/backport-6.18/856-02-v7.3-xhci-prevent-endpoint-recovery-after-roothub-disconnect.patch
 	rm -f target/linux/generic/backport-6.18/856-03-v7.3-xhci-avoid-xhc-endpoint-changes-after-disconnect-or-link-error.patch
 	rm -f target/linux/mvebu/patches-6.18/701-phy-mvebu-a3700-comphy-guard-polarity-argument.patch
+	rm -f target/linux/rockchip/patches-6.18/043-v7.4-pmdomain-rockchip-switch-off-the-subdomains-of-a-reg.patch
 	# board_ahci_jmb585 reverted in 6.18.70
-	rm -f target/linux/bcm27xx/patches-6.18/950-0682-Partially-revert-ata-ahci-force-32-bit-DMA-for-JMicr.patch
+	rm -f target/linux/bcm27xx/patches-6.18/950-0663-Partially-revert-ata-ahci-force-32-bit-DMA-for-JMicr.patch
 	echo 'CONFIG_PACKAGE_apk-openssl=y' >> ".config"
 	if [ ! -d target/linux/`sed -nE 's/CONFIG_TARGET_([a-z0-9]*)=y/\1/p' ".config" | tr -d "\n"`/patches-6.18 ]; then
 		echo "Sorry but kernel 6.18 is not supported on your arch yet"
@@ -575,6 +578,8 @@ if [ "$OMR_KERNEL" = "7.3" ]; then
 	# Remove for now packages that doesn't compile
 	rm -rf package/kernel/rtl8812au-ct
 	rm -rf package/kernel/r8101
+	# DSL modem drivers, vrx320_tc uses ndo_do_ioctl
+	rm -rf package/kernel/lantiq
 	rm -rf package/utils/bcm27xx-utils
 	echo 'CONFIG_PACKAGE_apk-openssl=y' >> ".config"
 	if [ ! -d target/linux/`sed -nE 's/CONFIG_TARGET_([a-z0-9]*)=y/\1/p' ".config" | tr -d "\n"`/patches-7.3 ]; then
@@ -650,6 +655,8 @@ if [ "$OMR_KERNEL" = "7.4" ]; then
 	# Remove for now packages that doesn't compile
 	rm -rf package/kernel/rtl8812au-ct
 	rm -rf package/kernel/r8101
+	# DSL modem drivers, vrx320_tc uses ndo_do_ioctl
+	rm -rf package/kernel/lantiq
 	rm -rf package/utils/bcm27xx-utils
 	echo 'CONFIG_PACKAGE_apk-openssl=y' >> ".config"
 	if [ ! -d target/linux/`sed -nE 's/CONFIG_TARGET_([a-z0-9]*)=y/\1/p' ".config" | tr -d "\n"`/patches-7.4 ]; then
