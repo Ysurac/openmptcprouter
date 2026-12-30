@@ -698,6 +698,13 @@ fi
 [ -d ${OMR_FEED}/iproute2 ] && rm -rf feeds/${OMR_KERNEL}/packages/network/utils/iproute2
 [ -d ${CUSTOM_FEED}/syslog-ng ] && rm -rf feeds/${OMR_KERNEL}/packages/admin/syslog-ng
 
+# tiff looks for the libjpeg-turbo CMake config first, which is not staged: CMake
+# then finds the one of the build host. FindJPEG only looks in staging_dir.
+TIFF_MAKEFILE=feeds/${OMR_KERNEL}/packages/libs/tiff/Makefile
+if [ -f "$TIFF_MAKEFILE" ] && ! grep -q jpeg-prefer-standard "$TIFF_MAKEFILE"; then
+	sed -i 's/^CMAKE_OPTIONS += \\$/&\n\t-Djpeg-prefer-standard=ON \\/' "$TIFF_MAKEFILE"
+fi
+
 echo "Add Occitan translation support"
 cd feeds/${OMR_KERNEL}
 if ! patch -Rf -N -p1 -s --dry-run < ../../patches/luci-occitan.patch; then
